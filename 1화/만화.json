@@ -1,0 +1,26 @@
+{
+ "work": "",
+ "title": "1화",
+ "format": {
+  "w": 1024,
+  "h": 1536,
+  "kind": "쪽"
+ },
+ "style": "",
+ "refs": {},
+ "fx": [],
+ "pages": [
+  {
+   "id": "1",
+   "name": "빈 쪽",
+   "file": "빈 쪽.png",
+   "els": [],
+   "panels": [],
+   "versions": [],
+   "refs": [],
+   "memo": "",
+   "draft": true
+  }
+ ],
+ "stamp": "c0278"
+}
