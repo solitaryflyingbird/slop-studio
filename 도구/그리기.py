@@ -16,7 +16,7 @@
 짜임 — 명령 다섯은 모두 같은 동사 다섯의 합성이다:
   참조 모으기(ref_files) → 프롬프트 짓기(*_prompt) → 그리기(draw / draw_new) → [일부만 붙이기(paste_where)] → 판본 붙이기(add_version)
 """
-import os, sys, io, json, glob, base64, subprocess, tempfile, time, shutil
+import os, sys, io, json, glob, base64, subprocess, tempfile, time, shutil, fcntl, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import 만화 as M
 from PIL import Image, ImageDraw
@@ -151,10 +151,20 @@ def paste_where(base, new, m):
 
 
 # ── 판본 붙이기 ──────────────────────────────────────────
+def write_new(folder, names, data):
+    """names 중 아직 없는 첫 이름으로 쓴다(없을 때만 만드는 열기라 동시에 돌아도 둘이 같은 파일을 잡지 않는다). 쓴 이름."""
+    for name in names:
+        try:
+            with open(folder + name, "xb") as f: f.write(data)
+            return name
+        except FileExistsError:
+            continue
+    raise SystemExit("새 파일 이름을 못 찾았어요: " + folder)
+
 def add_version(book, p, png, note):
     n = len(p.get("versions", [])) + 1
-    name = "%s쪽 %s (%d차, %s).png" % (p["id"], p["name"].replace("/", "·"), n, note[:24].replace("/", "·"))
-    open(M.book_dir(book) + "원화/" + name, "wb").write(png)
+    vname = lambda n: "%s쪽 %s (%d차, %s).png" % (p["id"], p["name"].replace("/", "·"), n, note[:24].replace("/", "·"))
+    name = write_new(M.book_dir(book) + "원화/", (vname(k) for k in range(n, n + 99)), png)   # 같은 쪽을 동시에 그린 판을 덮지 않게
     p.setdefault("versions", []).append({"file": name, "note": "%d차 · %s" % (n, note[:40])})
     print("새 판본:", name)
     return name
@@ -217,10 +227,10 @@ def cmd_newpage(book, data, p, src, refs, instr):
             "art style, coloring, character designs and paneling feel. Do not copy Image 1's composition.")
     png = draw([src] + files(refs), head + " " + ref_note(refs, 2) + "\n\nThe new page shows: " + instr + "\n\n" + no_text(data), "%dx%d" % (W, H))
     pid, ids = p["id"], {q["id"] for q in data["pages"]}
-    nid = str(int(pid) + 1) if pid.isdigit() and str(int(pid) + 1) not in ids else next(pid + "-" + str(k) for k in range(2, 99) if pid + "-" + str(k) not in ids)
-    name = "%s쪽.png" % nid
     B = M.book_dir(book)
-    open(B + "원화/" + name, "wb").write(png)
+    cands = ([str(int(pid) + 1)] if pid.isdigit() else []) + [pid + "-" + str(k) for k in range(2, 99)]
+    name = write_new(B + "원화/", ("%s쪽.png" % i for i in cands if i not in ids), png)   # 동시에 그린 새 쪽과 파일이 겹치지 않게
+    nid = name[:-len("쪽.png")]
     np_ = {"id": nid, "name": instr.split(".")[0][:20], "file": name, "els": [], "versions": [{"file": name, "note": "1차 · 새 쪽"}],
            "panels": [{"id": "%s-%d" % (nid, j), "r": r} for j, r in enumerate(M.detect_panels(B + "원화/" + name), 1)],
            "refs": list(p.get("refs", [])), "refNotes": dict(p.get("refNotes") or {}), "memo": "", "draft": True}
@@ -343,8 +353,39 @@ def make_skin(book, data, p, src, idx, instr):
     cands.extend(new)
     e["skin"] = dict(new[0]); e.pop("redo", None)
     print("글자 그림 %d회: %d안 — 첫 안을 골라 둠(교정지에서 바꿈)" % (rnd, len(new)))
-    if not p.get("draft"):
-        print("만화판 다시 찍음:", M.render(book, p))
+
+
+# ── 얹기 ────────────────────────────────────────────────
+def commit(book, kind, data, p, a, nver):
+    """그린 결과를 **지금의** 만화.json 에 얹어 저장한다. 그리는 몇 분 사이에 다른 그리기 · 받기가 저장했을 수 있다
+    (여러 쪽을 동시에 그릴 때). 처음 읽은 data 를 통째로 쓰면 그 사이의 저장이 사라지므로, 잠근 채 다시 읽어 이번 결과만 옮긴다."""
+    lock = os.path.join(tempfile.gettempdir(), "slop-그리기-%s.lock" % hashlib.md5(M.ROOT.encode()).hexdigest()[:8])   # 이 폴더 하나에 잠금 하나
+    with open(lock, "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        fresh = M.load(book)
+        if kind == "시트":
+            fresh.setdefault("refs", {})[a[3]] = data["refs"][a[3]]
+            print("판본", M.save(book, fresh, "시트")); return
+        try:
+            fp = M.page(fresh, p["id"])
+        except KeyError:
+            raise SystemExit("그리는 사이에 %s쪽이 없어졌어요. 그린 그림은 원화/ 에 남아 있어요." % p["id"])
+        if kind in ("칸", "쪽"):
+            fp.setdefault("versions", []).extend(p["versions"][nver:])
+        elif kind == "새쪽":
+            np_ = data["pages"][data["pages"].index(p) + 1]
+            ids = {q["id"] for q in fresh["pages"]}
+            if np_["id"] in ids:                       # 같은 쪽 뒤에 동시에 새 쪽을 그렸으면 id 를 비켜 준다
+                nid = next(p["id"] + "-" + str(k) for k in range(2, 99) if p["id"] + "-" + str(k) not in ids)
+                for j, c in enumerate(np_["panels"], 1): c["id"] = "%s-%d" % (nid, j)
+                np_["id"] = nid
+            fresh["pages"].insert(fresh["pages"].index(fp) + 1, np_)
+        elif kind == "글자":
+            i = int(a[4]) - 1
+            fp["els"][i] = p["els"][i]
+            if not fp.get("draft"):
+                print("만화판 다시 찍음:", M.render(book, fp))
+        print("판본", M.save(book, fresh, "그리기"))
 
 
 # ── 시작 ────────────────────────────────────────────────
@@ -353,7 +394,7 @@ def main(a):
     data = M.load(book)
     if kind == "시트":
         cmd_sheet(book, data, a[3], a[4], a[5])
-        print("판본", M.save(book, data, "시트")); return
+        commit(book, kind, data, None, a, 0); return
     p = M.page(data, a[3])
     src = M.book_dir(book) + "원화/" + p["file"]
     refs = ref_files(book, data, p.get("refs", []), p.get("refNotes"))
@@ -362,8 +403,9 @@ def main(a):
            "새쪽": lambda: cmd_newpage(book, data, p, src, refs, a[4]),
            "글자": lambda: make_skin(book, data, p, src, int(a[4]) - 1, a[5] if len(a) > 5 else "")}
     if kind not in run: raise SystemExit("종류는 칸 / 쪽 / 새쪽 / 시트 / 글자")
+    nver = len(p.get("versions", []))
     run[kind]()
-    print("판본", M.save(book, data, "그리기"))
+    commit(book, kind, data, p, a, nver)
 
 if __name__ == "__main__":
     main(sys.argv)
