@@ -1,0 +1,296 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--
+  만화 발행본 틀 — 만화.json 의 화를 읽기만 하는 페이지. 도구/발행본생성.py 가 채운다. 슬롭라이터 발행본틀과 같은 뼈대.
+  자리표시자는 셋(퍼센트로 감싼 TITLE · META · BOOK). 주석에는 이름을 그대로 적지 않는다(치환된다).
+  모양은 시크릿페이지 뷰어 B안(흰 종이 + 파랑, IBM Plex Sans KR)을 따른다.
+  화면: #/ 표지 · 화 목록 / #/N N화 읽기(쪽 그림이 위아래로 이어지는 세로 스크롤). 읽던 화 · 자리는 이 브라우저에만 남는다.
+  이 페이지는 아무것도 발행하지 않는다 — capabilities 가 필요 없다.
+-->
+<title>%TITLE%</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#ffffff; --fg:#15171a; --body:#1d2024; --sub:#2c3036; --muted:#5b616b; --line:#e4e6ea; --hair:#eef0f3; --soft:#f1f3f6;
+  --accent:#2452e0; --accent-bg:#2452e0; --on-accent:#ffffff; --edge:#c9cdd4;
+  --sans:'IBM Plex Sans KR',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121418; --fg:#eceef2; --body:#dfe2e8; --sub:#c6cad2; --muted:#9aa1ad; --line:#2b2f37; --hair:#22262d; --soft:#22262d;
+  --accent:#8eaaff; --accent-bg:#3a63ea; --on-accent:#ffffff; --edge:#3a3f49; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#121418; --fg:#eceef2; --body:#dfe2e8; --sub:#c6cad2; --muted:#9aa1ad; --line:#2b2f37; --hair:#22262d; --soft:#22262d;
+  --accent:#8eaaff; --accent-bg:#3a63ea; --on-accent:#ffffff; --edge:#3a3f49; color-scheme:dark }
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.6}
+a{color:var(--accent);text-decoration:none}
+button{font-family:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,p{margin:0}
+[hidden]{display:none !important}
+.wrap{max-width:640px;margin:0 auto}
+
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:4px;padding:8px 12px;min-height:60px}
+.ib{width:44px;height:44px;flex:none;background:none;border:0;border-radius:10px;color:var(--fg);display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer}
+.ib.none{visibility:hidden}
+.top .mid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.top .mid b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .mid span{font-size:11.5px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 표지 */
+.work{padding:28px 20px 0;display:flex;flex-direction:column;gap:12px}
+.work .k{font-size:13px;color:var(--muted)}
+.work .k b{color:var(--accent);font-weight:600}
+.work h1{font-weight:700;font-size:28px;line-height:1.3;letter-spacing:-.03em;text-wrap:balance;overflow-wrap:anywhere}
+.by{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.av{width:24px;height:24px;border-radius:50%;background:var(--fg);color:var(--bg);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.intro{display:flex;flex-direction:column;gap:.7em;font-size:15px;line-height:1.75;color:var(--sub);margin-top:4px;overflow-wrap:anywhere;white-space:pre-line}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;color:var(--sub);background:var(--soft);padding:5px 10px;border-radius:6px}
+.cta{display:flex;gap:8px;padding:18px 20px 0}
+.btn{min-height:48px;padding:0 16px;border-radius:10px;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border:1px solid var(--edge);background:var(--bg);color:var(--fg);text-align:center}
+.btn.pri{background:var(--accent-bg);border-color:var(--accent-bg);color:var(--on-accent)}
+.btn.grow{flex:1}
+.lh{display:flex;align-items:center;justify-content:space-between;padding:26px 20px 8px}
+.lh h2{font-size:15px;font-weight:700}
+.lh button{background:none;border:0;color:var(--muted);font-size:13px;min-height:36px;cursor:pointer}
+.eps{display:flex;flex-direction:column;padding-bottom:48px}
+.ep{display:flex;align-items:center;gap:12px;padding:13px 20px;min-height:52px;border-top:1px solid var(--hair);color:var(--fg)}
+.ep .n{font-size:13px;width:38px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.ep .t{flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere}
+.ep img{width:40px;height:56px;object-fit:cover;object-position:top;border-radius:4px;flex:none;background:var(--hair)}
+.ep .s{font-size:12px;color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
+.ep.read{color:var(--muted)}
+.ep.now .n{color:var(--accent);font-weight:700}
+.ep.now .t{font-weight:600}
+.ep.now .s{color:var(--accent);font-weight:600}
+
+/* 읽기 */
+.eh{padding:22px 20px 14px}
+.eh span{display:block;font-size:13px;color:var(--accent);font-weight:700;line-height:1.5}
+.eh h1{font-size:20px;line-height:1.4;letter-spacing:-.02em;color:var(--fg);text-wrap:balance;overflow-wrap:anywhere}
+.strip{display:flex;flex-direction:column;gap:6px;background:var(--soft);padding:6px 0}
+.strip img{display:block;width:100%;height:auto;background:var(--hair)}
+.cover{display:block;width:100%;max-width:280px;height:auto;border-radius:8px;border:1px solid var(--line);margin:0 auto 4px}
+.end{padding:24px 20px 0;display:flex;flex-direction:column;gap:12px}
+.end .fin{text-align:center;font-size:14px;color:var(--muted)}
+.next{flex-direction:column;gap:0;padding:10px 16px;line-height:1.4}
+.next small{font-size:12px;font-weight:500;opacity:.85}
+.pad{height:calc(96px + env(safe-area-inset-bottom,0px))}
+.bot{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.prog{height:3px;background:var(--hair)}
+.prog i{display:block;height:3px;width:0;background:var(--accent)}
+.bot .row{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 8px 8px}
+.bb{height:52px;background:none;border:0;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--fg);font-size:12px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.bb .i{font-size:18px;line-height:1}
+.bb[aria-disabled="true"]{opacity:.35;pointer-events:none}
+.empty{padding:56px 24px;text-align:center;color:var(--muted)}
+</style>
+
+<header class="top"><div class="wrap">
+  <a class="ib" id="back" href="#/" aria-label="목록으로">‹</a>
+  <div class="mid"><b id="htitle"></b><span id="hsub"></span></div>
+  <span class="ib none"></span>
+</div></header>
+<main class="wrap" id="main"></main>
+<nav class="bot" id="bot" hidden aria-label="화 넘기기">
+  <div class="prog"><i id="prog"></i></div>
+  <div class="row">
+    <a class="bb" id="prev" href="#/"><span class="i">‹</span>이전 화</a>
+    <a class="bb" id="list" href="#/"><span class="i">≡</span>목록</a>
+    <a class="bb" id="next" href="#/"><span class="i">›</span>다음 화</a>
+  </div>
+</nav>
+
+<script type="application/json" id="slop-meta">%META%</script>
+<script type="application/json" id="book">%BOOK%</script>
+<script>
+"use strict";
+// 화면에 붙는 글은 전부 textContent 로 넣는다 — 원고에 꺾쇠가 있어도 마크업이 되지 않게.
+const readJSON = id => { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return null; } };
+const META = readJSON("slop-meta") || {};
+const BOOK = readJSON("book") || { eps: [], imgs: {} };
+const EPS = BOOK.eps || [];
+
+// 이 브라우저에만 남는 읽은 기록. 막혀 있어도(사생활 창 등) 페이지는 그대로 돈다.
+const KEY = "slop-reader:" + (META.title || "") + ":" + (META.author || "");
+function loadMem(){ try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function saveMem(m){ try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {} }
+let MEM = loadMem();
+if (!MEM.read || typeof MEM.read !== "object") MEM.read = {};
+
+const $ = id => document.getElementById(id);
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+const epName = e => e.t ? e.t : e.n + "화";
+const npages = e => e.pages.length;
+const fmt = n => n.toLocaleString("ko-KR");
+const idx = n => EPS.findIndex(e => e.n === n);
+
+
+function setHead(title, sub, back){
+  $("htitle").textContent = title;
+  $("hsub").textContent = sub;
+  $("back").classList.toggle("none", !back);
+}
+
+// ── 표지 · 목록 ──────────────────────────────────────────
+function cover(){
+  const main = $("main");
+  main.replaceChildren();
+  $("bot").hidden = true;
+  setHead(META.title || "", META.author || "", false);
+  document.title = META.title || document.title;
+  if (!EPS.length) { main.appendChild(el("p", "empty", "아직 발행된 화가 없어요.")); return; }
+
+  const w = el("section", "work");
+  if (EPS[0].pages.length) {
+    const c = el("img", "cover");
+    c.src = EPS[0].pages[0].src; c.alt = ""; c.width = EPS[0].pages[0].w; c.height = EPS[0].pages[0].h;
+    w.appendChild(c);
+  }
+  const k = el("p", "k");
+  k.append("만화 · ", el("b", "", EPS.length + "화"), " · " + fmt(EPS.reduce((a, e) => a + npages(e), 0)) + "쪽"
+    + (META.updated ? " · 갱신 " + META.updated : ""));
+  w.appendChild(k);
+  w.appendChild(el("h1", "", META.title || ""));
+  if (META.author) {
+    const by = el("div", "by");
+    by.append(el("span", "av", [...META.author][0] || ""), META.author);
+    w.appendChild(by);
+  }
+  if (META.intro) {
+    const it = el("div", "intro");
+    META.intro.split(/\n\n+/).forEach(s => it.appendChild(el("p", "", s)));
+    w.appendChild(it);
+  }
+  if ((META.tags || []).length) {
+    const tg = el("div", "tags");
+    META.tags.forEach(t => tg.appendChild(el("span", "tag", "#" + t)));
+    w.appendChild(tg);
+  }
+  main.appendChild(w);
+
+  const cta = el("div", "cta");
+  const first = el("a", "btn grow" + (MEM.last ? "" : " pri"), EPS[0].n + "화부터 보기");
+  first.href = "#/" + EPS[0].n;
+  cta.appendChild(first);
+  if (MEM.last && idx(MEM.last) >= 0) {
+    const go = el("a", "btn pri grow", "이어 보기 · " + MEM.last + "화");
+    go.href = "#/" + MEM.last;
+    cta.appendChild(go);
+  }
+  main.appendChild(cta);
+
+  const lh = el("div", "lh");
+  lh.appendChild(el("h2", "", "회차 " + EPS.length));
+  const sort = el("button", "", MEM.desc ? "최신 화부터" : "1화부터");
+  sort.type = "button";
+  sort.addEventListener("click", () => { MEM.desc = !MEM.desc; saveMem(MEM); cover(); });
+  lh.appendChild(sort);
+  main.appendChild(lh);
+
+  const list = el("div", "eps");
+  (MEM.desc ? EPS.slice().reverse() : EPS).forEach(e => {
+    const a = el("a", "ep" + (e.n === MEM.last ? " now" : MEM.read[e.n] ? " read" : ""));
+    a.href = "#/" + e.n;
+    const th = el("img");
+    if (e.pages.length) { th.src = e.pages[0].src; th.alt = ""; th.loading = "lazy"; }
+    a.append(th, el("span", "n", e.n + "화"), el("span", "t", e.t || ""),
+             el("span", "s", e.n === MEM.last ? "읽는 중" : npages(e) + "쪽"));
+    list.appendChild(a);
+  });
+  main.appendChild(list);
+  window.scrollTo(0, 0);
+}
+
+// ── 읽기 ─────────────────────────────────────────────────
+function reader(n){
+  const i = idx(n);
+  if (i < 0) { location.hash = "#/"; return; }
+  const e = EPS[i], prev = EPS[i - 1], next = EPS[i + 1];
+  const main = $("main");
+  main.replaceChildren();
+  setHead(META.title || "", e.n + "화" + (e.t ? " · " + e.t : ""), true);
+  document.title = e.n + "화" + (e.t ? " " + e.t : "") + " — " + (META.title || "");
+
+  const eh = el("div", "eh");
+  if (e.t) eh.appendChild(el("span", "", e.n + "화"));      // 이름 없는 화는 「N화」 한 줄만
+  eh.appendChild(el("h1", "", epName(e)));
+  main.appendChild(eh);
+  // 쪽 그림이 위아래로 이어진다. 크기를 미리 적어 두어 그림이 늦게 와도 자리가 흔들리지 않는다.
+  const st = el("div", "strip");
+  e.pages.forEach((p, j) => {
+    const img = el("img");
+    img.src = p.src; img.alt = p.alt || ""; img.width = p.w; img.height = p.h;
+    img.loading = j < 2 ? "eager" : "lazy";
+    img.decoding = "async";
+    st.appendChild(img);
+  });
+  main.appendChild(st);
+
+  const end = el("div", "end");
+  if (next) {
+    const a = el("a", "btn pri next");
+    a.href = "#/" + next.n;
+    a.append("다음 화", el("small", "", next.n + "화" + (next.t ? " · " + next.t : "")));
+    end.appendChild(a);
+  } else {
+    end.appendChild(el("p", "fin", "여기까지 발행됐어요."));
+  }
+  const back = el("a", "btn", "목록으로");
+  back.href = "#/";
+  end.appendChild(back);
+  main.appendChild(end);
+  main.appendChild(el("div", "pad"));
+
+  const nav = (id, to) => { const a = $(id); a.href = to ? "#/" + to.n : "#/"; a.setAttribute("aria-disabled", to ? "false" : "true"); };
+  nav("prev", prev); nav("next", next);
+  $("bot").hidden = false;
+
+  MEM.read[e.n] = 1;
+  const same = MEM.last === e.n;
+  MEM.last = e.n;
+  saveMem(MEM);
+  window.scrollTo(0, same && MEM.y ? MEM.y : 0);
+  onScroll();
+}
+
+// 읽은 만큼 막대를 채우고, 자리를 적어 둔다(다시 열면 거기로).
+let ticking = false;
+function onScroll(){
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => {
+    ticking = false;
+    if ($("bot").hidden) return;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const r = max > 0 ? Math.min(1, window.scrollY / max) : 1;
+    $("prog").style.width = (r * 100).toFixed(1) + "%";
+    MEM.y = Math.round(window.scrollY);
+    saveMem(MEM);
+  });
+}
+window.addEventListener("scroll", onScroll, { passive: true });
+
+document.addEventListener("keydown", ev => {
+  if ($("bot").hidden || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  const id = ev.key === "ArrowLeft" ? "prev" : ev.key === "ArrowRight" ? "next" : "";
+  if (id && $(id).getAttribute("aria-disabled") !== "true") location.hash = $(id).getAttribute("href");
+});
+
+function route(){
+  const m = (location.hash || "").match(/^#\/(\d+)$/);
+  if (m) reader(+m[1]); else cover();
+}
+window.addEventListener("hashchange", route);
+route();
+</script>

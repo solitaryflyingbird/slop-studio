@@ -43,6 +43,9 @@ def merge(p, st):
     p["refNotes"] = st.get("refNotes") or {}
     p["cuts"] = st.get("cuts") or {}
     p["memo"] = st.get("memo", "")
+    if "ep" in st:                  # 「여기서 새 화」(2026-12-03) — 값은 화 이름, null 이면 화 경계를 뺀다. 완성본과는 상관없다
+        if st["ep"] is None: p.pop("ep", None)
+        else: p["ep"] = st["ep"]
     return changed
 
 def missing_uploads(book, p):
@@ -93,6 +96,10 @@ def main(arg):
         for p in rerender:
             M.render(book, p)
             print("만화판 다시 찍음:", p["id"], p["file"])
+        # 발행한 적이 있으면 같은 범위로 발행본을 다시 만들어 본다 — 발행한 화를 꺼내 고쳤으면 발행본도 간다(2026-12-03 사용자).
+        if os.path.exists(M.ROOT + "발행본/" + book + "/기록.json"):
+            import 발행본생성
+            발행본생성.make(book, refresh=True)
     print("할 일:", json.dumps(todo, ensure_ascii=False, indent=1))
     print(json.dumps(done, ensure_ascii=False))
 

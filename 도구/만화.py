@@ -4,12 +4,15 @@
 한 문장: 도구는 책의 쪽을 교정지에서 온 고침 · 그리기 요청대로 바꾸고, 원화 위에 칸과 글자를 얹어 완성본을 찍는다.
 
 원본(SSOT)은 책 폴더의 `만화.json` 하나. 나머지(만화판/ 완성본, 교정지/)는 전부 거기서 유도해 매번 새로 만든다.
-  pages[]: 쪽. id, name, file(채택한 원화), els(글자층), panels(칸), versions(판본), refs, refNotes, cuts, memo, draft
+  pages[]: 쪽. id, name, file(채택한 원화), els(글자층), panels(칸), versions(판본), refs, refNotes, cuts, memo, draft,
+           ep(있으면 이 쪽부터 새 화 · 값은 화 이름)
+  hide   : 교정지에서 숨긴 화(그 화에 든 쪽 id 하나씩). 없으면 키도 없다
   els[]  : t = cap / say / shout / think / big / band / sfx / img
 좌표는 원화 픽셀 기준(쪽은 1024x1536). 형식은 일반판 · API판과 같다(바꾸지 않는다).
 
 기저 동사 (모든 도구가 이것들의 합성):
   책      load · save · page · book_dir · ref_path
+  화      episodes · hidden_eps · set_hidden (쪽의 "ep" 로 화를 나누고, data["hide"] 로 교정지에서 숨긴다)
   칸      panel_shape · panel_at · poly_mask · frame_line · fit_xform · compose_panels · layout_guide
   글자    draw_el (글자 하나) — say_mask · stamp · draw_text · skin_image 를 쓴다
   찍기    render = compose_panels → draw_el × 글자 수 → 만화판/ 저장
@@ -66,6 +69,41 @@ def page(data, pid):
         if p["id"] == pid:
             return p
     raise KeyError(pid)
+
+
+# ── 화 ─────────────────────────────────────────────────
+# 쪽을 화로 묶는다(2026-12-03). 쪽에 "ep" 가 있으면 그 쪽부터 새 화이고, 값은 화 이름(빈 글이면 이름 없음).
+# 첫 쪽은 늘 1화의 시작이다. 번호는 쪽 순서대로 매긴다 — 화 경계는 원고가 정한다(슬롭라이터의 비트 구분선과 같은 생각).
+# 숨김: data["hide"] = [쪽 id, …] — 그 쪽이 든 화를 교정지에서 뺀다. 화 번호가 아니라 쪽 id 로 적어서,
+# 앞에 새 화를 끼워 번호가 밀려도 숨긴 화가 그대로다. 숨김은 교정지에서만이다 — 만화.json · 발행본은 그대로다.
+def episodes(data):
+    """[{n, title, pages}] — pages 는 data["pages"] 의 쪽 그대로."""
+    eps = []
+    for i, p in enumerate(data["pages"]):
+        if i == 0 or "ep" in p:
+            eps.append({"n": len(eps) + 1, "title": (p.get("ep") or "").strip(), "pages": []})
+        eps[-1]["pages"].append(p)
+    return eps
+
+def hidden_eps(data):
+    """숨긴 화 번호들."""
+    hid = set(data.get("hide") or [])
+    return {e["n"] for e in episodes(data) if any(p["id"] in hid for p in e["pages"])}
+
+def set_hidden(data, add=(), remove=()):
+    """화 번호로 숨김을 고친다. (전, 후) 화 번호 집합을 돌려준다. 저장은 부르는 쪽이 save() 로."""
+    eps = {e["n"]: e for e in episodes(data)}
+    bad = [n for n in list(add) + list(remove) if n not in eps]
+    if bad:
+        raise SystemExit("없는 화예요: %s (이 책은 %d화까지)" % (", ".join(map(str, bad)), len(eps)))
+    before = hidden_eps(data)
+    hid = [h for h in (data.get("hide") or []) if not any(h in [p["id"] for p in eps[n]["pages"]] for n in remove)]
+    for n in add:
+        if n not in hidden_eps(dict(data, hide=hid)):
+            hid.append(eps[n]["pages"][0]["id"])
+    if hid: data["hide"] = hid
+    else: data.pop("hide", None)
+    return before, hidden_eps(data)
 
 
 # ── 칸 ─────────────────────────────────────────────────

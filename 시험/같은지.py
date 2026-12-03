@@ -43,11 +43,18 @@ DECISIONS = [
     ('받기.py',
      '        if changed_els and p["els"]:\n            p.pop("draft", None)\n            rerender.append(p)\n',
      '        if changed_els and (p["els"] or os.path.exists(M.book_dir(book) + "만화판/" + p["file"])):\n            if p["els"]:\n                p.pop("draft", None)\n            rerender.append(p)\n'),
+    # 2026-12-03 발행 · 화 나누기 · 숨김: 교정지 틀에 「여기서 새 화」 · 발행 창이 붙었다. 틀은 통째로 새 판의 것을 쓴다
+    # (「옛 생성기 + 새 틀 = 새 생성기 + 새 틀」 — 화가 하나뿐이고 숨김이 없는 책은 생성기 데이터가 옛 판과 같아야 한다).
+    # 틀 안의 동작은 시험/누르기.test.js · 시험/발행본.test.js 가 본다.
+    ("교정지틀.html", None, None),
 ]
 
 def decide(tools_dir):
     for f, a, b in DECISIONS:
         p = os.path.join(tools_dir, f)
+        if a is None:                # 통째로 새 판의 파일을 쓴다(틀처럼 고친 자리가 많을 때)
+            shutil.copy2(os.path.join(NEW_TOOLS, f), p)
+            continue
         s = open(p, encoding="utf-8").read()
         if s.count(a) != 1:
             if s.count(b) == 1:      # 옛 판에도 이미 같은 고침이 들어갔다

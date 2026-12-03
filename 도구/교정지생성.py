@@ -60,7 +60,7 @@ def esc_html(t):
 def page_view(B, p, sh):
     """쪽 하나의 보기 데이터 + 보기용 그림(원화 · 썸네일 · 완성본 · 판본들)."""
     pid = p["id"]
-    q = {k: p[k] for k in ("id", "name", "file", "els", "panels", "refs", "refNotes", "cuts", "memo") if k in p}
+    q = {k: p[k] for k in ("id", "name", "file", "els", "panels", "refs", "refNotes", "cuts", "memo", "ep") if k in p}
     q["draft"] = bool(p.get("draft"))
     q["img"] = "img/%s.jpg" % pid
     sh.put(B + "원화/" + p["file"], q["img"], 1024)
@@ -97,9 +97,19 @@ def build(book, upto=None, out_name="교정지"):
     B, data = M.book_dir(book), M.load(book)
     OUT = M.ROOT + out_name + "/"
     sh = Shelf(OUT)
-    pg = data["pages"]
+    # 화(2026-12-03): 숨긴 화의 쪽은 싣지 않는다. 다 숨겼으면 마지막 화를 보인다(새 쪽을 이어 붙일 자리가 있어야 한다).
+    eps, hid = M.episodes(data), M.hidden_eps(data)
+    pg = [p for e in eps if e["n"] not in hid for p in e["pages"]]
+    if not pg:
+        pg = eps[-1]["pages"]
+        print("모든 화가 숨겨져 있어 마지막 %d화를 싣는다(꺼내기: python3 도구/숨김.py \"%s\" 빼기 N)." % (eps[-1]["n"], book))
     if upto: pg = pg[:[p["id"] for p in pg].index(upto) + 1]
     pages = [page_view(B, p, sh) for p in pg]
+    multi = len(eps) > 1 or hid or any("ep" in p for p in data["pages"])
+    if multi:                                   # 화가 하나뿐인 책은 교정지 데이터를 옛 판과 똑같이 둔다
+        first = {e["pages"][0]["id"]: e["n"] for e in eps}
+        for q in pages:
+            if q["id"] in first: q["epn"] = first[q["id"]]
 
     refs = {}
     for k, r in data["refs"].items():
@@ -125,6 +135,8 @@ def build(book, upto=None, out_name="교정지"):
 
     view = {"book": book, "title": data["title"], "stamp": data.get("stamp", ""), "format": data["format"],
             "refs": refs, "fx": fx, "skin": skin, "pages": pages}
+    if multi:
+        view["eps"] = [{"n": e["n"], "title": e["title"], "hidden": e["n"] in hid, "first": e["pages"][0]["id"]} for e in eps]
     js = json.dumps(view, ensure_ascii=False).replace("</", "<\\/")
     html = open(TPL, encoding="utf-8").read().replace("/*DATA*/null", js).replace("{{TITLE}}", esc_html(data.get("work") or data["title"]) + " 만화 교정지")
     open(OUT + "index.html", "w", encoding="utf-8").write(html)

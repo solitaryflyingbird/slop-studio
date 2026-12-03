@@ -36,6 +36,8 @@ button{cursor:pointer}
 #strip .dot{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:var(--red);border:1.5px solid #fff}
 #strip .dot.sent{background:var(--blue)}
 #strip .draft{position:absolute;left:3px;top:3px;font-size:.6rem;background:#000a;color:#fff;padding:0 4px;border-radius:3px}
+#strip .epn{position:absolute;left:3px;bottom:20px;font-size:.62rem;font-style:normal;font-weight:700;background:var(--blue);color:#fff;padding:0 5px;border-radius:3px}
+#strip .epn.new{background:var(--red)}
 .work{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;max-width:1180px;margin:0 auto;align-items:start}
 @media (max-width:860px){.work{grid-template-columns:minmax(0,1fr)}}
 .stage{background:var(--stage);border-radius:10px;padding:10px;display:flex;justify-content:center;min-width:0}
@@ -83,6 +85,19 @@ textarea{resize:vertical;min-height:58px}
 #toast.show{opacity:1}
 #toast.err{background:var(--red);color:#fff}
 .legend{font-size:.72rem;color:var(--muted)}
+#pdlg{border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:0;width:min(30rem,calc(100vw - 24px))}
+#pdlg::backdrop{background:#0008}
+#pdlg .hd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--rule)}
+#pdlg .hd strong{flex:1}
+#pdlg .bd{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+#pdlg .warn{font-size:.8rem;background:var(--red-soft);padding:6px 10px;border-radius:6px;margin:0}
+#pdlg [hidden]{display:none !important}
+#pdlg select{width:auto}
+#pdlg h3{font-size:.78rem;margin:6px 0 0;padding-top:10px;border-top:1px solid var(--rule)}
+#pdlg ul{list-style:none;margin:0;padding:0}
+#pdlg li{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--rule);font-size:.82rem}
+#pdlg li span{flex:1;min-width:0;overflow-wrap:anywhere}
+#pdlg .chk{display:flex;align-items:center;gap:6px;font-size:.82rem}
 @media (prefers-reduced-motion: reduce){#toast{transition:none}}
 .refs{display:flex;flex-direction:column;gap:8px}
 .ref{margin:0;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:6px}
@@ -116,6 +131,7 @@ textarea{resize:vertical;min-height:58px}
     <button type="button" data-m="panel" aria-pressed="false">칸</button>
     <button type="button" data-m="final" aria-pressed="false">완성본</button>
   </div>
+  <button type="button" class="btn" id="pub" title="화를 골라 읽기 전용 발행본을 만들어 달라고 합니다">발행</button>
 </header>
 <nav id="strip" aria-label="쪽"></nav>
 <main class="work">
@@ -124,11 +140,26 @@ textarea{resize:vertical;min-height:58px}
 </main>
 <div class="bar"><div class="in">
   <select id="cmd" aria-label="명령">
-    <option>글자 확정</option><option>판본 채택</option><option>컷 고치기</option><option>글자 그림</option><option>쪽 다시 그리기</option><option>새 쪽 그리기</option><option>칸 확정</option><option>메모대로</option>
+    <option>글자 확정</option><option>판본 채택</option><option>컷 고치기</option><option>글자 그림</option><option>쪽 다시 그리기</option><option>새 쪽 그리기</option><option>칸 확정</option><option>화 나누기</option><option>메모대로</option>
   </select>
   <span id="status"></span>
   <button type="button" class="btn pri" id="send">클로드에게 보내기</button>
 </div></div>
+<dialog id="pdlg">
+  <div class="hd"><strong>발행</strong><button type="button" class="btn" id="pclose">닫기</button></div>
+  <div class="bd">
+    <p class="legend">고른 화까지 <b>읽기 전용 발행본</b>(세로로 이어 보는 만화)을 만들어 달라고 클로드에게 보냅니다. 발행본은 이 교정지와 따로 된 링크이고, 다시 발행해도 링크는 그대로입니다. 화는 쪽의 「여기서 새 화」로 나뉩니다.</p>
+    <p class="warn" id="pwarn" hidden>아직 받지 않은 고침이 있습니다. 발행본에는 클로드가 받아 넣은 것만 실립니다.</p>
+    <div class="row"><span>1화부터</span><select id="pupto" aria-label="몇 화까지"></select><span>까지</span></div>
+    <label class="chk"><input type="checkbox" id="phide" checked> 발행한 화는 교정지에서 숨기기</label>
+    <div class="row"><button type="button" class="btn pri" id="pgo" style="margin-left:auto">발행 요청</button></div>
+    <div id="phid" hidden>
+      <h3>숨긴 화</h3>
+      <p class="legend">꺼내면 교정지에 다시 나옵니다. 고쳐서 보내면 발행본도 같은 링크로 같이 바뀝니다.</p>
+      <ul id="phlist"></ul>
+    </div>
+  </div>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="lb" hidden><img alt=""><p></p></div>
 
@@ -150,13 +181,20 @@ $("meta").textContent = "판본 " + D.stamp;
 // ED[pid]: 이 화면에서 고친 쪽. 원본(D.pages)과 같아지면 지운다.
 const ED = {};
 const PG = Object.fromEntries(D.pages.map(p => [p.id, p]));
-const orig = p => ({ els: p.els, panels: p.panels, file: p.file, refs: p.refs || [], refNotes: p.refNotes || {}, memo: p.memo || "", cuts: p.cuts || {}, newAfter: "" });
+const orig = p => ({ els: p.els, panels: p.panels, file: p.file, refs: p.refs || [], refNotes: p.refNotes || {}, memo: p.memo || "", cuts: p.cuts || {}, newAfter: "", ep: "ep" in p ? p.ep : null });
 const cur0 = (() => { try { return localStorage.getItem("manga-proof-cur") || D.pages[0].id; } catch (e) { return D.pages[0].id; } })();
 let cur = PG[cur0] ? cur0 : D.pages[0].id;
 let mode = "text", sel = null, selP = null, drag = null;
 const S = pid => ED[pid] || orig(PG[pid]);
 function E(pid){ if (!ED[pid]) ED[pid] = clone(orig(PG[pid])); ED[pid].sent = false; return ED[pid]; }
-const sig = s => JSON.stringify([s.els, s.panels, s.file, s.refs, s.refNotes || {}, s.memo, s.cuts, s.newAfter]);
+const sig = s => JSON.stringify([s.els, s.panels, s.file, s.refs, s.refNotes || {}, s.memo, s.cuts, s.newAfter, s.ep == null ? null : s.ep]);
+// 화(2026-12-03): 쪽의 ep 가 null 이 아니면 그 쪽부터 새 화(값은 화 이름). 책의 첫 쪽은 늘 1화의 시작이다.
+// 번호(p.epn)는 생성 때 매긴 것 — 여기서 경계를 바꾸면 「새 화」로만 보이고, 받은 뒤 다시 만들면 번호가 선다.
+const EPS_ALL = D.eps || [{ n: 1, title: "", hidden: false, first: D.pages[0].id }];
+const BOOK_FIRST = EPS_ALL[0].first;
+const epStart = pid => pid === BOOK_FIRST || S(pid).ep != null;
+// 쪽 띠의 딱지: 생성 때부터 화의 첫 쪽이면 「N화」, 여기서 새로 나눈 쪽이면 붉은 「새 화」. 화가 하나뿐인 책은 딱지가 없다.
+const epBadge = p => !epStart(p.id) ? "" : p.epn ? `<i class="epn">${p.epn}화</i>` : p.id === BOOK_FIRST ? "" : '<i class="epn new">새 화</i>';
 const isTouched = pid => !!ED[pid] && sig(ED[pid]) !== sig(orig(PG[pid]));
 
 // ── 글자 재기 (렌더와 같은 공식: 고딕 행높이 1.2em, 명조 1.19em) ──
@@ -345,7 +383,8 @@ function strip(){
   $("strip").innerHTML = D.pages.map(p => {
     const t = isTouched(p.id), sent = t && ED[p.id].sent;
     return `<button type="button" data-pid="${esc(p.id)}" aria-current="${p.id === cur}" title="${esc(p.id + "쪽 " + p.name)}">`
-      + `<img src="${p.th}" alt="" loading="lazy"><span>${esc(p.id)}</span>${p.draft ? '<i class="draft">글자 전</i>' : ""}${t ? `<i class="dot${sent ? " sent" : ""}"></i>` : ""}</button>`;
+      + `<img src="${p.th}" alt="" loading="lazy"><span>${esc(p.id)}</span>${p.draft ? '<i class="draft">글자 전</i>' : ""}${t ? `<i class="dot${sent ? " sent" : ""}"></i>` : ""}`
+      + epBadge(p) + `</button>`;
   }).join("");
 }
 function status(){
@@ -540,6 +579,9 @@ function insp(){
   h += `<section class="sec"><h2>쪽 참조 <span class="r">${s.refs.length}</span></h2>${refBlock("p")}`
     + `<h2>쪽 메모</h2><textarea id="p-memo" rows="3" placeholder="쪽 전체를 다시 그릴 때의 지시, 또는 글자 관련 부탁">${esc(s.memo)}</textarea>`
     + `<h2>이 뒤에 새 쪽</h2><textarea id="p-new" rows="2" placeholder="장면을 적으면 「새 쪽 그리기」로 이 뒤에 한 쪽을 만듭니다">${esc(s.newAfter || "")}</textarea>`
+    + `<h2>화${p.epn ? ` <span class="r">${p.epn}화의 첫 쪽</span>` : ""}</h2><div class="row"><button type="button" class="chip" id="p-ep" aria-pressed="${epStart(cur)}"${cur === BOOK_FIRST ? " disabled" : ""}>여기서 새 화</button>`
+    + `<span class="legend">${cur === BOOK_FIRST ? "첫 쪽은 늘 1화의 시작입니다" : "켜면 이 쪽부터 다음 화입니다"}</span></div>`
+    + (epStart(cur) ? `<input type="text" id="p-ept" placeholder="화 이름(없어도 됩니다)" value="${esc(s.ep || "")}" aria-label="화 이름">` : "")
     + (isTouched(cur) ? `<div class="row"><button type="button" class="btn warn" id="p-reset">이 쪽 고친 것 되돌리기</button></div>` : "")
     + `</section>`;
   $("insp").innerHTML = h;
@@ -596,6 +638,9 @@ function bindInsp(){
     changed(true); }));
   on("p-memo", "input", ev => { s().memo = ev.target.value; changed(false); });
   on("p-new", "input", ev => { s().newAfter = ev.target.value; changed(false); });
+  on("p-ep", "click", () => { const x = s(); x.ep = x.ep == null ? "" : null; changed(true); });
+  // 첫 쪽은 이름을 지우면 ep 를 뺀다(늘 시작이라 빈 이름과 같다). 다른 쪽은 빈 이름도 「새 화」다.
+  on("p-ept", "input", ev => { const v = ev.target.value; s().ep = cur === BOOK_FIRST && !v ? null : v; changed(false); });
   on("p-reset", "click", () => { delete ED[cur]; sel = selP = null; changed(true); });
 }
 function cutOf(id){ const c = E(cur).cuts; return c[id] || (c[id] = { how: "fix", memo: "" }); }
@@ -703,7 +748,7 @@ async function saveNow(pid){
     if (!isTouched(pid)) { await ref.delete(); return; }
     const s = ED[pid];
     await ref.set({ book: D.book, pid, base: D.stamp, sent: !!s.sent, cmd: s.cmd || "", t: Date.now(),
-      state: JSON.stringify({ els: s.els, panels: s.panels, file: s.file, refs: s.refs, refNotes: s.refNotes || {}, memo: s.memo, cuts: s.cuts, newAfter: s.newAfter }) });
+      state: JSON.stringify({ els: s.els, panels: s.panels, file: s.file, refs: s.refs, refNotes: s.refNotes || {}, memo: s.memo, cuts: s.cuts, newAfter: s.newAfter, ep: s.ep == null ? null : s.ep }) });
   }).catch(e => { toast("저장하지 못했습니다 (" + ((e && e.code) || "알 수 없음") + ")", true); });
   pending[pid] = job; return job;
 }
@@ -730,6 +775,8 @@ function guessCmd(){
   if (ps.some(p => ED[p.id].els.some(artPending))) return "글자 그림";
   if (ps.some(p => ED[p.id].file !== p.file)) return "판본 채택";
   if (ps.some(p => JSON.stringify(ED[p.id].panels) !== JSON.stringify(p.panels))) return "칸 확정";
+  if (ps.some(p => (ED[p.id].ep == null ? null : ED[p.id].ep) !== ("ep" in p ? p.ep : null))
+      && !ps.some(p => JSON.stringify(ED[p.id].els) !== JSON.stringify(p.els))) return "화 나누기";
   return "글자 확정";
 }
 function summary(pid){
@@ -744,6 +791,7 @@ function summary(pid){
   if ((s.memo || "").trim()) bits.push("메모: " + s.memo.trim());
   Object.entries(s.cuts).forEach(([id, c]) => { if ((c.memo || "").trim()) bits.push(`칸 ${id} ${c.how === "new" ? "새로" : "고치기"}: ${c.memo.trim()}`); });
   if ((s.newAfter || "").trim()) bits.push("뒤에 새 쪽: " + s.newAfter.trim());
+  if ((s.ep == null ? null : s.ep) !== o.ep) bits.push(s.ep == null ? "화 경계 뺌" : o.ep == null ? "여기서 새 화" + (s.ep ? "「" + s.ep + "」" : "") : "화 이름 → 「" + s.ep + "」");
   s.els.forEach((e, i) => { if (artPending(e)) bits.push(`글자 ${i + 1}「${(e.text || "").replace(/\n/g, " ").slice(0, 20)}」 그림${e.redo ? "(새로 4안)" : ""}: ${[(e.art || "").trim(), e.artRef ? "스타일 그림 붙임" : ""].filter(Boolean).join(" · ")}`); });
   return `[${pid}] ` + bits.join(" / ");
 }
@@ -779,6 +827,42 @@ setInterval(() => { if (!cmdTouched && document.activeElement !== $("cmd")) $("c
 
 let tt = null;
 function toast(msg, err){ const t = $("toast"); t.textContent = msg; t.className = "show" + (err ? " err" : ""); clearTimeout(tt); tt = setTimeout(() => t.className = "", 4200); }
+
+// ── 발행 요청 · 숨긴 화 꺼내기 (2026-12-03) ─────────────
+// 콘솔에 알리기만 한다. 발행본은 클로드가 만화.json 으로 따로 만들어(도구/발행본생성.py) 따로 된 주소에 올린다.
+// 발행한 화는 기본으로 교정지에서 숨긴다(체크). 숨긴 화는 여기서 꺼낸다 — 꺼내 고쳐 보내면 발행본도 같이 간다.
+{
+  const pdlg = $("pdlg"), pupto = $("pupto");
+  EPS_ALL.forEach(e => { const o = document.createElement("option"); o.value = String(e.n); o.textContent = e.n + "화" + (e.title ? " · " + e.title : ""); pupto.appendChild(o); });
+  pupto.value = String(EPS_ALL[EPS_ALL.length - 1].n);
+  const hid = EPS_ALL.filter(e => e.hidden);
+  $("phid").hidden = !hid.length;
+  const ping = async (text, typed) => {
+    if (cm) {
+      try { await cm.sendToClaude({ anchor: await cm.anchorFor($("pub")), text }); toast("보냈습니다. 콘솔로 알림이 갔습니다."); return; }
+      catch (e) { if (e && e.code === "consent_required") { toast("댓글 허락을 하신 뒤 다시 눌러 주세요.", true); return; } }
+    }
+    toast("콘솔에 「" + typed + "」 이라고 쳐 주세요.");
+  };
+  const head = () => `${D.title} (${D.book}) · 판본 ${D.stamp}`;
+  hid.forEach(e => {
+    const li = document.createElement("li"), t = document.createElement("span"), b = document.createElement("button");
+    t.textContent = e.n + "화" + (e.title ? " · " + e.title : "");
+    b.type = "button"; b.className = "btn"; b.textContent = "꺼내기";
+    b.addEventListener("click", () => { pdlg.close();
+      ping(`[만화 꺼내기] ${e.n}화\n${head()}\n※ python3 도구/숨김.py "${D.book}" 빼기 ${e.n} 후 교정지를 다시 만들어 이 책 교정지 주소에 올려 주세요`, `${D.book} ${e.n}화 꺼내기`); });
+    li.append(t, b); $("phlist").appendChild(li);
+  });
+  $("pub").addEventListener("click", () => { $("pwarn").hidden = !D.pages.some(p => isTouched(p.id)); pdlg.showModal(); });
+  $("pclose").addEventListener("click", () => pdlg.close());
+  $("pgo").addEventListener("click", () => {
+    const n = pupto.value, hide = $("phide").checked;
+    pdlg.close();
+    ping(`[만화 발행] ${n}화까지 · 교정지에서 숨김 ${hide ? "예" : "아니오"}\n${head()}\n`
+      + `※ python3 도구/발행본생성.py "${D.book}" --upto=${n}${hide ? " --hide" : ""} 로 만들어 발행본 주소에 올려 주세요` + (hide ? ". 숨긴 뒤 교정지도 다시 만들어 올려 주세요" : ""),
+      `${D.book} ${n}화까지 발행` + (hide ? "" : " (숨기지 말고)"));
+  });
+}
 
 // ── 시작 ─────────────────────────────────────────────
 // 화면 글꼴을 먼저 받아야 말풍선 크기가 맞는다. 쓰는 글자만 받는다.
