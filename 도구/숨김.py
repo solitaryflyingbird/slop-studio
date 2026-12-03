@@ -30,10 +30,11 @@ def fmt(nums):
 
 def change(book, add=(), remove=(), why="숨김"):
     """숨김을 고쳐 저장한다(바뀌었을 때만). (전, 후)."""
-    data = M.load(book)
-    before, after = M.set_hidden(data, add, remove)
-    if before != after:
-        M.save(book, data, why)
+    with M.lock():                      # 읽기 → 저장 사이에 그리기가 판본을 얹지 못하게
+        data = M.load(book)
+        before, after = M.set_hidden(data, add, remove)
+        if before != after:
+            M.save(book, data, why)
     return before, after
 
 def main(a):

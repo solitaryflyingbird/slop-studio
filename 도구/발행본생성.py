@@ -148,9 +148,11 @@ def make(book, upto=0, hide=False, refresh=False):
         print("  ! 글자를 얹은 완성본이 없어 원화를 실은 쪽: %s" % ", ".join(drafts))
     print("  점검 통과")
     if hide:
-        before, after = M.set_hidden(data, add=[e["n"] for e in eps])
-        if before != after:
-            M.save(book, data, "발행 숨김")
+        with M.lock():                  # 그림을 만드는 사이의 저장을 덮지 않게 다시 읽어 숨김만 얹는다
+            fresh = M.load(book)
+            before, after = M.set_hidden(fresh, add=[e["n"] for e in eps])
+            if before != after:
+                M.save(book, fresh, "발행 숨김")
             print('\n교정지에서 숨김: %s화 — 교정지를 다시 만들어(python3 도구/교정지생성.py "%s" --out="교정지/%s") 그 책 교정지 주소에도 올린다.'
                   % (",".join(map(str, sorted(after))), book, book))
     if changed:

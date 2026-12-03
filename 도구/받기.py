@@ -75,24 +75,25 @@ def main(arg):
     for d in read_docs(arg):
         if d.get("sent"): by_book.setdefault(d["book"], []).append(d)
     for book, ds in by_book.items():
-        data = M.load(book)
-        rerender = []
-        for d in ds:
-            st = json.loads(d["state"])
-            p = M.page(data, d["pid"])
-            if d.get("base") != data.get("stamp"):
-                print("주의: %s %s쪽은 판본 %s 에서 고친 것(지금 %s)" % (book, d["pid"], d.get("base"), data.get("stamp")))
-            changed = merge(p, st)
-            need = missing_uploads(book, p)
-            if need:
-                print("받아 둘 올린 그림(Artifact read path=<id>, out_dir=%s참조 올림):" % M.book_dir(book), need)
-            if changed and (p["els"] or os.path.exists(M.book_dir(book) + "만화판/" + p["file"])):
-                if p["els"]:
-                    p.pop("draft", None)
-                rerender.append(p)
-            todo += todos(book, d, p, st)
-            done.append(d.get("_id") or (book.encode().hex() + "__" + d["pid"]))
-        print("판본", M.save(book, data, "받기"))
+        with M.lock():                  # 읽기 → 저장 사이에 그리기가 판본을 얹지 못하게
+            data = M.load(book)
+            rerender = []
+            for d in ds:
+                st = json.loads(d["state"])
+                p = M.page(data, d["pid"])
+                if d.get("base") != data.get("stamp"):
+                    print("주의: %s %s쪽은 판본 %s 에서 고친 것(지금 %s)" % (book, d["pid"], d.get("base"), data.get("stamp")))
+                changed = merge(p, st)
+                need = missing_uploads(book, p)
+                if need:
+                    print("받아 둘 올린 그림(Artifact read path=<id>, out_dir=%s참조 올림):" % M.book_dir(book), need)
+                if changed and (p["els"] or os.path.exists(M.book_dir(book) + "만화판/" + p["file"])):
+                    if p["els"]:
+                        p.pop("draft", None)
+                    rerender.append(p)
+                todo += todos(book, d, p, st)
+                done.append(d.get("_id") or (book.encode().hex() + "__" + d["pid"]))
+            print("판본", M.save(book, data, "받기"))
         for p in rerender:
             M.render(book, p)
             print("만화판 다시 찍음:", p["id"], p["file"])

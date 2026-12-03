@@ -16,7 +16,7 @@
 짜임 — 명령 다섯은 모두 같은 동사 다섯의 합성이다:
   참조 모으기(ref_files) → 프롬프트 짓기(*_prompt) → 그리기(draw / draw_new) → [일부만 붙이기(paste_where)] → 판본 붙이기(add_version)
 """
-import os, sys, io, json, glob, base64, subprocess, tempfile, time, shutil, fcntl, hashlib
+import os, sys, io, json, glob, base64, subprocess, tempfile, time, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import 만화 as M
 from PIL import Image, ImageDraw
@@ -359,9 +359,7 @@ def make_skin(book, data, p, src, idx, instr):
 def commit(book, kind, data, p, a, nver):
     """그린 결과를 **지금의** 만화.json 에 얹어 저장한다. 그리는 몇 분 사이에 다른 그리기 · 받기가 저장했을 수 있다
     (여러 쪽을 동시에 그릴 때). 처음 읽은 data 를 통째로 쓰면 그 사이의 저장이 사라지므로, 잠근 채 다시 읽어 이번 결과만 옮긴다."""
-    lock = os.path.join(tempfile.gettempdir(), "slop-그리기-%s.lock" % hashlib.md5(M.ROOT.encode()).hexdigest()[:8])   # 이 폴더 하나에 잠금 하나
-    with open(lock, "w") as lk:
-        fcntl.flock(lk, fcntl.LOCK_EX)
+    with M.lock():
         fresh = M.load(book)
         if kind == "시트":
             fresh.setdefault("refs", {})[a[3]] = data["refs"][a[3]]

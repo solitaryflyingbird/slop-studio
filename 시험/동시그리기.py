@@ -52,6 +52,21 @@ check("새쪽 id · 파일 겹치지 않음", len({p["id"] for p in news}) == 2 
 check("새쪽 칸 id 가 쪽 id 를 따름", all(c["id"].startswith(p["id"] + "-") for p in news for c in p["panels"]))
 check("시트 들어감", "R" in d["refs"], list(d["refs"]))
 check("1쪽 글자 그대로", d["pages"][0]["els"] == json.load(open(os.path.join(ROOT, book, "만화.json"), encoding="utf-8"))["pages"][0]["els"])
+
+# 2026-12-04: 글자 · 채택 · 숨김도 같은 잠금 안에서 읽고 쓴다 — 잠금을 쥐고 있으면 저장하지 못하고 기다려야 한다.
+import time
+gl = os.path.join(T, "글자시험.json")
+json.dump([{"t": "say", "text": "잠금 시험", "c": [300, 300]}], open(gl, "w", encoding="utf-8"), ensure_ascii=False)
+for name, args in (("글자", ["글자.py", book, "2", gl]), ("채택", ["채택.py", book, "2"]), ("숨김", ["숨김.py", book, "더하기", "1"])):
+    before = M.load(book)["stamp"]
+    with M.lock():
+        q = subprocess.Popen([sys.executable, os.path.join(T, "도구", args[0])] + args[1:], cwd=T, env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        time.sleep(2.5)
+        check(name + ": 잠금 동안 저장 안 함", q.poll() is None and M.load(book)["stamp"] == before)
+    out = q.communicate()[0]
+    check(name + ": 잠금 풀린 뒤 저장", q.returncode == 0 and M.load(book)["stamp"] != before, out[-300:])
+    time.sleep(1.1)                                   # stamp 는 초 단위라 다음 비교가 섞이지 않게
 print("\n%d 통과 · %d 실패" % (ok, fail))
 if fail: print("임시 폴더 남김:", T); sys.exit(1)
 shutil.rmtree(T)

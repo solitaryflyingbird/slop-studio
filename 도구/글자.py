@@ -38,25 +38,26 @@ def main(a):
     book, pid, src = args
     els = json.load(sys.stdin if src == "-" else open(src, encoding="utf-8"))
     check(els)
-    data = M.load(book)
-    p = M.page(data, pid)
-    p["els"] = (p.get("els") or []) + els if "--더하기" in a else els
-    # 저장 전에 한 번 찍어 본다 — 색 이름 같은 틀린 값은 여기서 걸러야 만화.json 이 망가지지 않는다.
-    for e in p["els"]:
-        if e["t"] == "img" and not os.path.exists(M.book_dir(book) + M.FX_DIR + e["file"]):
-            raise SystemExit("효과음 그림 %s 이 %s 에 없어요. 아무것도 안 썼어요." % (e["file"], M.FX_DIR))
-    try:
-        im = Image.open(M.book_dir(book) + "원화/" + p["file"]).convert("RGB")
+    with M.lock():                      # 읽기 → 저장 사이에 그리기가 판본을 얹지 못하게
+        data = M.load(book)
+        p = M.page(data, pid)
+        p["els"] = (p.get("els") or []) + els if "--더하기" in a else els
+        # 저장 전에 한 번 찍어 본다 — 색 이름 같은 틀린 값은 여기서 걸러야 만화.json 이 망가지지 않는다.
         for e in p["els"]:
-            M.draw_el(im, e, book)
-    except Exception as ex:
-        raise SystemExit("글자를 찍다가 걸렸어요(%s: %s). 값을 확인하세요. 아무것도 안 썼어요." % (type(ex).__name__, ex))
-    for e in p["els"]:                      # 효과음 그림은 fx 목록에 있어야 교정지에 보인다
-        if e["t"] == "img" and e["file"] not in data.setdefault("fx", []):
-            data["fx"].append(e["file"])
-    p.pop("draft", None)
-    print("%s쪽 글자 %d개" % (p["id"], len(p["els"])))
-    print("판본", M.save(book, data, "글자"))
+            if e["t"] == "img" and not os.path.exists(M.book_dir(book) + M.FX_DIR + e["file"]):
+                raise SystemExit("효과음 그림 %s 이 %s 에 없어요. 아무것도 안 썼어요." % (e["file"], M.FX_DIR))
+        try:
+            im = Image.open(M.book_dir(book) + "원화/" + p["file"]).convert("RGB")
+            for e in p["els"]:
+                M.draw_el(im, e, book)
+        except Exception as ex:
+            raise SystemExit("글자를 찍다가 걸렸어요(%s: %s). 값을 확인하세요. 아무것도 안 썼어요." % (type(ex).__name__, ex))
+        for e in p["els"]:                      # 효과음 그림은 fx 목록에 있어야 교정지에 보인다
+            if e["t"] == "img" and e["file"] not in data.setdefault("fx", []):
+                data["fx"].append(e["file"])
+        p.pop("draft", None)
+        print("%s쪽 글자 %d개" % (p["id"], len(p["els"])))
+        print("판본", M.save(book, data, "글자"))
     print("만화판 다시 찍음:", M.render(book, p))
 
 

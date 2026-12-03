@@ -22,7 +22,7 @@
 교정지(JS)에 같은 셈이 하나 더 있다: say_geom↔sayGeom · skin_scale↔skinScale · fit_xform↔layoutSvg · border_w↔BW · art_pending↔artPending.
 브라우저와 PIL 로 나뉜 물리적 경계라 하나로 못 합친다. 동기화 지점은 시험/짝맞춤.test.js 하나 — 두 쪽에 같은 입력을 넣어 같은 값이 나오는지 본다.
 """
-import os, json, math, random, shutil, time
+import os, json, math, random, shutil, time, fcntl, hashlib, tempfile, contextlib
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
 # 이 도구 폴더의 한 칸 위가 책 폴더들의 뿌리. 다른 작품에 쓰려면 폴더를 통째로 복사한다.
@@ -48,6 +48,18 @@ def backup(src, name):
     """지우지 않는다: 덮어쓰기 전에 쓰레기통으로 복사."""
     os.makedirs(TRASH, exist_ok=True)
     shutil.copy2(src, TRASH + name)
+
+@contextlib.contextmanager
+def lock():
+    """만화.json 을 읽고 고쳐 쓰는 동안 잡는 잠금(이 폴더 하나에 하나). load → 고침 → save 를 통째로 이 안에서 한다.
+    그리기가 몇 분 걸려 그린 판본을 얹는 사이 다른 도구가 옛 내용으로 덮어쓰지 않게(2026-12-04). 겹쳐 잡지 않는다(같은 프로세스에서도 막힌다)."""
+    path = os.path.join(tempfile.gettempdir(), "slop-그리기-%s.lock" % hashlib.md5(ROOT.encode()).hexdigest()[:8])
+    with open(path, "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lk, fcntl.LOCK_UN)
 
 def save(book, data, why="고침"):
     """만화.json 을 쓰는 유일한 길. 쓰레기통 백업 → 임시 파일 → 바꿔치기."""
