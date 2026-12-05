@@ -397,6 +397,7 @@ def commit(book, kind, data, p, a, nver):
 
 # ── 시작 ────────────────────────────────────────────────
 def main(a):
+    if len(a) < 3: raise SystemExit(__doc__)   # 인자 없이 부르면 쓰는 법을 보인다(전엔 IndexError)
     kind, book = a[1], a[2]
     data = M.load(book)
     if kind == "시트":
