@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """만화.json → 읽기 전용 **발행본** 폴더(교정지와 따로 된 아티팩트). 2026-12-03.
 사용: python3 도구/발행본생성.py <책> [--upto=N] [--hide] [--refresh]
+      python3 도구/발행본생성.py <책> --올렸음   — 같은 주소에 올린 뒤 그때의 그림 지문을 기록.json 에 적는다(다음 바뀐그림.json 의 기준)
   --upto=N   1화부터 N화까지(안 주면 전부). 화는 쪽의 "ep"(여기서 새 화)로 나뉜다 — 만화.episodes
   --hide     실은 화를 교정지에서 숨긴다(만화.json "hide", 숨김.py 와 같은 일)
   --refresh  지난번과 같은 범위로 다시 만들어, 발행 뒤 바뀐 화가 있을 때만 쓰고 알린다(받기.py 가 끝에 부른다)
-출력: 발행본/<책>/ — index.html · img/(보기용 jpg) · files.json(발행 목록) · 기록.json(범위 · 화마다 지문)
+출력: 발행본/<책>/ — index.html · img/(보기용 jpg) · files.json(발행 목록) · 바뀐그림.json(마지막으로 올린 것과 다른 그림만) · 기록.json(범위 · 화마다 지문 · 올린 그림 지문)
 표지(제목 · 필명 · 태그 · 소개 · 주소)는 <책>/발행 정보.md. 없으면 빈 양식을 만들고 멈춘다.
 그림은 만화판/(글자 얹은 완성본)을 쓰고, 없으면 원화를 쓴다. 읽기는 세로 스크롤(쪽이 위아래로 이어진다).
 
@@ -109,9 +110,15 @@ def make(book, upto=0, hide=False, refresh=False):
         if not changed:
             print("발행본: %s %d화까지 바뀐 화가 없다 — 다시 올리지 않는다." % (book, upto)); return
 
+    old = {}                                    # 지난번 그림의 지문 — 다시 올릴 때 바뀐 그림만 보내려고(2026-12-04)
+    prev = json.load(open(rec_path, encoding="utf-8")) if os.path.exists(rec_path) else {}
+    posted = prev.get("올린그림")                # --올렸음 으로 적어 둔, 실제로 올린 그림의 지문
+    if posted is not None:
+        old = dict(posted)
+    elif os.path.isdir(OUT + "img"):            # 올린 기록이 없으면 직전에 만든 판과 견준다(만들기만 하고 안 올린 판이 끼면 빠질 수 있다)
+        old = {"img/" + n: md5(OUT + "img/" + n) for n in os.listdir(OUT + "img") if n.endswith(".jpg")}
     if os.path.isdir(OUT + "img"):              # 옛 보기용 그림은 쓰레기통으로(지우지 않는다)
-        os.makedirs(M.TRASH, exist_ok=True)
-        shutil.move(OUT + "img", M.TRASH + "발행본 %s img %s" % (book, time.strftime("%m%d-%H%M%S")))
+        shutil.move(OUT + "img", M.trash_path("발행본 %s img %s" % (book, time.strftime("%m%d-%H%M%S"))))
     os.makedirs(OUT + "img", exist_ok=True)
     files, book_eps, drafts = [], [], []
     for e in eps:
@@ -137,8 +144,14 @@ def make(book, upto=0, hide=False, refresh=False):
     doc = tpl.replace("%TITLE%", H.escape(info["title"])).replace("%META%", js_json(meta)).replace("%BOOK%", js_json({"eps": book_eps}))
     open(OUT + "index.html", "w", encoding="utf-8").write(doc)
     json.dump(files, open(OUT + "files.json", "w", encoding="utf-8"), ensure_ascii=False)
+    new_imgs = [f for f in files if old.get(f) != md5(OUT + f)]
+    gone = sorted(set(old) - set(files))
+    json.dump(new_imgs, open(OUT + "바뀐그림.json", "w", encoding="utf-8"), ensure_ascii=False)
     check(OUT + "index.html")
-    json.dump({"upto": book_eps[-1]["n"], "eps": fp, "made": time.strftime("%Y-%m-%d %H:%M")}, open(rec_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    rec_out = {"upto": book_eps[-1]["n"], "eps": fp, "made": time.strftime("%Y-%m-%d %H:%M")}
+    if posted is not None:
+        rec_out["올린그림"] = posted
+    json.dump(rec_out, open(rec_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     size = sum(os.path.getsize(OUT + f) for f in files) + len(doc.encode())
     print("발행본: %s — 「%s」 %s · %d화 · %d쪽 · %.1fMB" % (OUT, meta["title"], meta["author"], len(book_eps), meta["pages"], size / 1e6))
@@ -147,6 +160,11 @@ def make(book, upto=0, hide=False, refresh=False):
     if drafts:
         print("  ! 글자를 얹은 완성본이 없어 원화를 실은 쪽: %s" % ", ".join(drafts))
     print("  점검 통과")
+    if old:
+        print("  바뀐 그림 %d장%s (%s)" % (len(new_imgs), (": " + ", ".join(new_imgs)) if new_imgs else " — 그림은 그대로, index.html 만 올리면 된다",
+                                         "마지막으로 올린 것과 견줌" if posted is not None else "직전에 만든 판과 견줌 — 올린 뒤 --올렸음 으로 기록해 두면 다음엔 올린 것과 견준다"))
+        if gone:
+            print("  없어진 그림 %d장: %s — 올릴 때 files 에 {경로: null} 로 지운다(남겨 둬도 안 보인다)" % (len(gone), ", ".join(gone)))
     if hide:
         with M.lock():                  # 그림을 만드는 사이의 저장을 덮지 않게 다시 읽어 숨김만 얹는다
             fresh = M.load(book)
@@ -159,9 +177,26 @@ def make(book, upto=0, hide=False, refresh=False):
         print("\n발행 뒤 바뀐 화: %s — 발행본을 같은 주소로 다시 올린다." % ", ".join("%d화" % n for n in changed))
     how = "Artifact publish file_path=발행본/%s/index.html, root=발행본/%s, files=files.json 의 목록" % (book, book)
     if info["url"]:
+        how = how.replace("files=files.json 의 목록", "files=바뀐그림.json 의 목록(올린 적 있는 그림은 서버에 남는다)")
         print("\n발행: 같은 주소로 — %s, url=%s (capabilities 는 넘기지 않는다)" % (how, info["url"]))
+        print('올린 뒤: python3 도구/발행본생성.py "%s" --올렸음' % book)
     else:
         print("\n발행: 처음이다 — %s (url 없이). capabilities 는 필요 없다.\n돌아온 주소를 「%s/%s」 의 `주소:` 에 적어 두면 다음부터 같은 주소로 간다." % (how, book, INFO))
+
+
+def posted_now(book):
+    """지금 발행본 폴더의 그림 지문을 「올린 그림」으로 적는다 — 같은 주소에 올린 직후에 부른다."""
+    OUT = M.ROOT + "발행본/" + book + "/"
+    rec_path = OUT + "기록.json"
+    if not os.path.exists(OUT + "files.json"):
+        raise SystemExit("발행본이 아직 없어요: " + OUT)
+    files = json.load(open(OUT + "files.json", encoding="utf-8"))
+    rec = json.load(open(rec_path, encoding="utf-8")) if os.path.exists(rec_path) else {}
+    rec["올린그림"] = {f: md5(OUT + f) for f in files}
+    rec["올림"] = time.strftime("%Y-%m-%d %H:%M")
+    json.dump(rec, open(rec_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump([], open(OUT + "바뀐그림.json", "w", encoding="utf-8"))
+    print("올린 그림 %d장을 기록했다 — 다음 바뀐그림.json 은 이것과 견준다." % len(files))
 
 
 if __name__ == "__main__":
@@ -170,4 +205,7 @@ if __name__ == "__main__":
     if not args: raise SystemExit(__doc__)
     up = next((x.split("=", 1)[1] for x in a if x.startswith("--upto=")), "0")
     if not up.isdigit(): raise SystemExit("--upto=N 은 화 번호예요.")
-    make(args[0], int(up), "--hide" in a, "--refresh" in a)
+    if "--올렸음" in a:
+        posted_now(args[0])
+    else:
+        make(args[0], int(up), "--hide" in a, "--refresh" in a)

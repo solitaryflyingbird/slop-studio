@@ -11,6 +11,8 @@ if "images/generations" in rec["url"]:
     rec["body"] = body
 else:
     fields = [a[i + 1] for i, x in enumerate(a) if x == "-F"]
+    # 그림의 「;type=…」(2026-12-04 .webp 거절 고침)은 파일 이름이 아니다 — 떼고 내용 해시만 적는다. 옛 도구는 안 붙여 기록이 같아진다.
+    fields = [f.split(";type=", 1)[0] if "=@" in f else f for f in fields]
     rec["fields"] = [f if "=@" not in f and "=<" not in f else f.split("=", 1)[0] + "=" + (md5(f.split("=@", 1)[1]) if "=@" in f else open(f.split("=<", 1)[1], encoding="utf-8").read()) for f in fields]
 with open(os.environ["기록"], "a", encoding="utf-8") as f:
     f.write(json.dumps(rec, ensure_ascii=False) + "\n")

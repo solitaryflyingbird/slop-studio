@@ -97,8 +97,12 @@ def call_codex(images, prompt, size):
             if g.size != (W_, H_): g = g.resize((W_, H_), Image.LANCZOS)   # 크기가 어긋나 오면 맞춘다
             return png_bytes(g)
         last = open(os.path.join(work, "last.txt"), encoding="utf-8").read()[-300:] if os.path.exists(os.path.join(work, "last.txt")) else ""
+        if "usage limit" in last.lower() or "사용량" in last:   # 한도는 다시 해도 안 풀린다
+            raise SystemExit("코덱스 사용량 한도: " + last.strip()[:200])
         print("코덱스가 그림을 안 남김, 다시:", last.strip())
     raise SystemExit("코덱스 실패 (작업 폴더 %s)" % work)
+
+FATAL = {"invalid_api_key", "expired_secret_key", "insufficient_quota", "billing_hard_limit_reached", "account_deactivated"}
 
 def call_openai(cmd):
     """curl 로 OpenAI 이미지 API 를 두 번까지. 성공하면 PNG 바이트."""
@@ -107,6 +111,8 @@ def call_openai(cmd):
         try: d = json.loads(p.stdout.decode("utf-8", "replace"))
         except Exception: d = {"error": "응답 해석 실패 (curl %d): %s" % (p.returncode, p.stdout[:200])}
         if "data" in d: return base64.b64decode(d["data"][0]["b64_json"])
+        if isinstance(d.get("error"), dict) and d["error"].get("code") in FATAL:   # 키 · 결제 문제는 다시 보내도 같다
+            raise SystemExit("실패: " + str(d["error"].get("message"))[:300])
         print("다시 보냄:", str(d.get("error"))[:200]); time.sleep(5)
     raise SystemExit("실패: " + str(d.get("error"))[:300])
 
@@ -136,8 +142,11 @@ def draw(images, prompt, size, mask=None):
     # curl -F 는 파일 이름의 쉼표 · 세미콜론을 구분자로 읽는다(판본 이름 「(1차, 쪽 다시)」에서 curl 26). 안전한 이름으로 복사해 보낸다.
     safe = tempfile.mkdtemp()
     for i, im in enumerate(images):
-        dst = os.path.join(safe, "i%d%s" % (i, os.path.splitext(im)[1] or ".png")); shutil.copy(im, dst)
-        cmd += ["-F", "image[]=@" + dst]
+        ext = (os.path.splitext(im)[1] or ".png").lower()
+        dst = os.path.join(safe, "i%d%s" % (i, ext)); shutil.copy(im, dst)
+        # curl 은 .webp 의 형식을 몰라 application/octet-stream 으로 보내고 API 가 거절한다(2026-12-04) — 형식을 적어 보낸다
+        mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}.get(ext)
+        cmd += ["-F", "image[]=@" + dst + (";type=" + mime if mime else "")]
     if mask: cmd += ["-F", "mask=@" + mask]
     cmd += ["-F", "prompt=<" + pf]
     try:

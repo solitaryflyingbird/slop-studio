@@ -2,7 +2,7 @@
 # 가짜 OpenAI: 첫 그림의 마젠타 아닌 곳을 초록빛으로 칠하고 가장자리에 가시를 더해 돌려준다
 import sys, json, base64, io
 from PIL import Image, ImageDraw
-a = sys.argv; img = next(x.split("@",1)[1] for x in a if x.startswith("image[]=@"))
+a = sys.argv; img = next(x.split("@",1)[1].split(";type=")[0] for x in a if x.startswith("image[]=@"))
 size = next(x.split("=",1)[1] for x in a if x.startswith("size="))
 g = Image.open(img).convert("RGB"); W,H = map(int,size.split("x")); g = g.resize((W,H))
 px = g.load()

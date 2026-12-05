@@ -44,10 +44,19 @@ def book_dir(book):
 def load(book):
     return json.load(open(book_dir(book) + "만화.json", encoding="utf-8"))
 
+def trash_path(name):
+    """쓰레기통 안의 겹치지 않는 경로. 이름에 초 단위 시각을 넣어도 1초 안에 두 번이면 겹쳐
+    앞 백업을 덮거나(복사) 멈췄다(옮기기) — 있으면 「 (2)」 「 (3)」 …을 붙인다(2026-12-04)."""
+    os.makedirs(TRASH, exist_ok=True)
+    stem, ext = os.path.splitext(name) if os.path.splitext(name)[1] in (".bak", ".json", ".png", ".jpg") else (name, "")
+    path, k = TRASH + name, 2
+    while os.path.exists(path):
+        path, k = TRASH + "%s (%d)%s" % (stem, k, ext), k + 1
+    return path
+
 def backup(src, name):
     """지우지 않는다: 덮어쓰기 전에 쓰레기통으로 복사."""
-    os.makedirs(TRASH, exist_ok=True)
-    shutil.copy2(src, TRASH + name)
+    shutil.copy2(src, trash_path(name))
 
 @contextlib.contextmanager
 def lock():
