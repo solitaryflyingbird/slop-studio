@@ -51,6 +51,8 @@ for c in I["panels"]:
 print(json.dumps({"bw": M.border_w(W), "fit": fit, "skin": [list(M.skin_scale(e)) for e in I["skins"]],
                   "pend": [M.art_pending(e) for e in I["arts"]], "def": M.DEF_SIZE}))`;
 
+// 화면 말은 보는 사람의 언어를 따른다(도구/교정지틀.html · 발행본틀.html) — 이 시험은 한국어 화면을 본다(크롬 언어와 상관없이).
+const 한국어 = async pg => (await pg.createCDPSession()).send("Network.setUserAgentOverride", { userAgent: await pg.browser().userAgent(), acceptLanguage: "ko-KR,ko" });
 let srv;
 (async () => {
   const br = await puppeteer.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: "new", args: ["--no-sandbox"] });
@@ -58,7 +60,7 @@ let srv;
     py("교정지생성.py", BOOK);
     py(R, "올리기", path.join(G, "교정지/index.html"), SITE, "--files", path.join(G, "교정지/files.json"), "--force");
     srv = spawn("python3", [R, "띄우기", SITE, "--port", String(PORT), "--host", "127.0.0.1"], { stdio: "ignore" }); await sleep(900);
-    const pg = await br.newPage(); const errs = []; pg.on("pageerror", e => errs.push(e.message));
+    const pg = await br.newPage(); await 한국어(pg); const errs = []; pg.on("pageerror", e => errs.push(e.message));
     await pg.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: "load" }); await pg.waitForSelector("#strip [data-pid]");
     await pg.evaluate(() => document.fonts.ready);
     const P = JSON.parse(execFileSync("python3", ["-c", PYCODE], { encoding: "utf-8", cwd: path.join(G, "도구"), input: JSON.stringify({ W, panels: PANELS, skins: SKINS, arts: ARTS }) }));

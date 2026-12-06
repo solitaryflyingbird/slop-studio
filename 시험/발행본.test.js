@@ -18,6 +18,8 @@ const tool = (n, ...a) => py([path.join(T, "도구", n), ...a]);
 const M = code => py(["-c", "import sys; sys.path.insert(0, '도구'); import 만화 as M\n" + code]);
 const data = () => JSON.parse(fs.readFileSync(path.join(BD, "만화.json"), "utf8"));
 
+// 화면 말은 보는 사람의 언어를 따른다(도구/교정지틀.html · 발행본틀.html) — 이 시험은 한국어 화면을 본다(크롬 언어와 상관없이).
+const 한국어 = async pg => (await pg.createCDPSession()).send("Network.setUserAgentOverride", { userAgent: await pg.browser().userAgent(), acceptLanguage: "ko-KR,ko" });
 let pass = 0, fail = 0;
 const ok = (c, what) => { if (c) pass++; else { fail++; console.log("✗", what); } };
 
@@ -78,7 +80,7 @@ tool("교정지생성.py", BOOK, "--out=교정지/" + BOOK);
   const b = await puppeteer.launch({ executablePath: CHROME, headless: "new" });
   // 발행본 읽기
   for (const w of [375, 1200]) {
-    const p = await b.newPage(); const errs = [];
+    const p = await b.newPage(); await 한국어(p); const errs = [];
     p.on("pageerror", e => errs.push(e.message.split("\n")[0]));
     await p.setViewport({ width: w, height: 800 });
     await p.goto("file://" + path.join(PUB, "index.html")); await p.evaluate(() => localStorage.clear()); await p.reload();
@@ -100,7 +102,7 @@ tool("교정지생성.py", BOOK, "--out=교정지/" + BOOK);
     await p.close();
   }
   // 교정지: 쪽 띠 딱지 · 「여기서 새 화」 · 발행 창 · 꺼내기
-  const q = await b.newPage(); const errs = [];
+  const q = await b.newPage(); await 한국어(q); const errs = [];
   q.on("pageerror", e => errs.push(e.message.split("\n")[0]));
   await q.evaluateOnNewDocument(() => { localStorage.clear(); window.__docs = {}; window.__ping = "";
     const db = { collection: () => ({ get: async () => ({ docs: [] }) }), doc: id => ({ set: async v => { window.__docs[id] = v; }, delete: async () => { delete window.__docs[id]; } }) };

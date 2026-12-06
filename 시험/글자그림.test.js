@@ -28,6 +28,8 @@ const todoOf = out => JSON.parse(out.slice(out.indexOf("할 일:") + 4, out.last
 const diffBox = (a, b) => execFileSync("python3", ["-c", `from PIL import Image, ImageChops as C; import sys; print(list(C.difference(Image.open(sys.argv[1]).convert("RGB"), Image.open(sys.argv[2]).convert("RGB")).getbbox() or []))`, a, b], { encoding: "utf-8" }).trim();
 const lastPrompt = () => { const ds = fs.readdirSync(T).filter(d => d.startsWith("codex-그리기-")).map(d => path.join(T, d, "받은 프롬프트.txt")).filter(f => fs.existsSync(f));
   return fs.readFileSync(ds.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0], "utf-8"); };
+// 화면 말은 보는 사람의 언어를 따른다(도구/교정지틀.html · 발행본틀.html) — 이 시험은 한국어 화면을 본다(크롬 언어와 상관없이).
+const 한국어 = async pg => (await pg.createCDPSession()).send("Network.setUserAgentOverride", { userAgent: await pg.browser().userAgent(), acceptLanguage: "ko-KR,ko" });
 let srv;
 (async () => {
   const br = await puppeteer.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: "new", args: ["--no-sandbox"] });
@@ -37,7 +39,7 @@ let srv;
     const ORIG = path.join(G, BOOK, "기준판/2쪽.png"), FIN = path.join(G, BOOK, "만화판/2쪽.png");
     publish();
     srv = spawn("python3", [R, "띄우기", SITE, "--port", String(PORT), "--host", "127.0.0.1"], { stdio: "ignore" }); await sleep(900);
-    const pg = await br.newPage(); await pg.setViewport({ width: 1200, height: 2000 }); const errs = []; pg.on("pageerror", e => errs.push(e.message));
+    const pg = await br.newPage(); await 한국어(pg); await pg.setViewport({ width: 1200, height: 2000 }); const errs = []; pg.on("pageerror", e => errs.push(e.message));
     const open = async pid => { await pg.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: "load" }); await pg.waitForSelector("#strip [data-pid]");
       await pg.click(`#strip [data-pid="${pid}"]`); await sleep(300); };
     const pick = async i => { const b = await pg.$eval(`#ov [data-i="${i}"]`, g => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });

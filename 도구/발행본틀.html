@@ -6,6 +6,7 @@
   모양은 시크릿페이지 뷰어 B안(흰 종이 + 파랑, IBM Plex Sans KR)을 따른다.
   화면: #/ 표지 · 화 목록 / #/N N화 읽기(쪽 그림이 위아래로 이어지는 세로 스크롤). 읽던 화 · 자리는 이 브라우저에만 남는다.
   이 페이지는 아무것도 발행하지 않는다 — capabilities 가 필요 없다.
+  화면 글(단추 · 목록 머리 등)은 보는 사람의 언어로 바뀐다(ko · en · ja · zh, 머리의 고르기로 바꿈). 만화 내용 · 제목 · 필명은 그대로.
 -->
 <title>%TITLE%</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -40,6 +41,7 @@ h1,h2,p{margin:0}
 .top .mid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
 .top .mid b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top .mid span{font-size:11.5px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lang{flex:none;width:auto;max-width:84px;height:32px;padding:0 4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--muted);font:inherit;font-size:12px}
 
 /* 표지 */
 .work{padding:28px 20px 0;display:flex;flex-direction:column;gap:12px}
@@ -60,7 +62,7 @@ h1,h2,p{margin:0}
 .lh button{background:none;border:0;color:var(--muted);font-size:13px;min-height:36px;cursor:pointer}
 .eps{display:flex;flex-direction:column;padding-bottom:48px}
 .ep{display:flex;align-items:center;gap:12px;padding:13px 20px;min-height:52px;border-top:1px solid var(--hair);color:var(--fg)}
-.ep .n{font-size:13px;width:38px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.ep .n{font-size:13px;min-width:38px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
 .ep .t{flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere}
 .ep img{width:40px;height:56px;object-fit:cover;object-position:top;border-radius:4px;flex:none;background:var(--hair)}
 .ep .s{font-size:12px;color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
@@ -92,17 +94,17 @@ h1,h2,p{margin:0}
 </style>
 
 <header class="top"><div class="wrap">
-  <a class="ib" id="back" href="#/" aria-label="목록으로">‹</a>
+  <a class="ib" id="back" href="#/" aria-label="목록으로" data-t-aria="back">‹</a>
   <div class="mid"><b id="htitle"></b><span id="hsub"></span></div>
-  <span class="ib none"></span>
+  <select class="lang" id="lang" aria-label="언어" data-t-aria="language"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option><option value="zh">中文</option></select>
 </div></header>
 <main class="wrap" id="main"></main>
-<nav class="bot" id="bot" hidden aria-label="화 넘기기">
+<nav class="bot" id="bot" hidden aria-label="화 넘기기" data-t-aria="epNav">
   <div class="prog"><i id="prog"></i></div>
   <div class="row">
-    <a class="bb" id="prev" href="#/"><span class="i">‹</span>이전 화</a>
-    <a class="bb" id="list" href="#/"><span class="i">≡</span>목록</a>
-    <a class="bb" id="next" href="#/"><span class="i">›</span>다음 화</a>
+    <a class="bb" id="prev" href="#/"><span class="i">‹</span><span data-t="prevEp">이전 화</span></a>
+    <a class="bb" id="list" href="#/"><span class="i">≡</span><span data-t="list">목록</span></a>
+    <a class="bb" id="next" href="#/"><span class="i">›</span><span data-t="nextEp">다음 화</span></a>
   </div>
 </nav>
 
@@ -110,6 +112,50 @@ h1,h2,p{margin:0}
 <script type="application/json" id="book">%BOOK%</script>
 <script>
 "use strict";
+// ── 화면 말 ── 한 줄 = 키: [한국어, English, 日本語, 中文]. 고른 언어는 이 브라우저(localStorage)에만 남고 문서에는 쓰지 않는다.
+const LANGS = ["ko", "en", "ja", "zh"], LANG_KEY = "slop-studio:lang", LOCALE = { ko: "ko-KR", en: "en-US", ja: "ja-JP", zh: "zh-CN" };
+const I18N = /*I18N*/{
+  "language":     ["언어", "Language", "言語", "语言"],
+  "back":         ["목록으로", "Back to list", "一覧へ", "返回目录"],
+  "epNav":        ["화 넘기기", "Episode navigation", "話の移動", "切换话"],
+  "prevEp":       ["이전 화", "Previous ep.", "前の話", "上一话"],
+  "list":         ["목록", "List", "一覧", "目录"],
+  "nextEp":       ["다음 화", "Next ep.", "次の話", "下一话"],
+  "noEps":        ["아직 발행된 화가 없어요.", "No episodes published yet.", "まだ発行された話はありません。", "还没有发布的话。"],
+  "comic":        ["만화", "Comic", "漫画", "漫画"],
+  "epCount":      ["{0}화", "{0} episodes", "全{0}話", "共{0}话"],
+  "epCountOne":   ["{0}화", "{0} episode", "全{0}話", "共{0}话"],
+  "pageCount":    ["{0}쪽", "{0} pages", "{0}ページ", "{0}页"],
+  "pageCountOne": ["{0}쪽", "{0} page", "{0}ページ", "{0}页"],
+  "updated":      ["갱신 {0}", "updated {0}", "更新 {0}", "更新 {0}"],
+  "startFrom":    ["{0}화부터 보기", "Start from ep. {0}", "第{0}話から読む", "从第{0}话开始看"],
+  "resume":       ["이어 보기 · {0}화", "Continue · Ep. {0}", "続きから · 第{0}話", "继续看 · 第{0}话"],
+  "epsHead":      ["회차 {0}", "Episodes {0}", "話数 {0}", "话数 {0}"],
+  "sortDesc":     ["최신 화부터", "Newest first", "新しい話から", "从最新话开始"],
+  "sortAsc":      ["1화부터", "From ep. 1", "第1話から", "从第1话开始"],
+  "epN":          ["{0}화", "Ep. {0}", "第{0}話", "第{0}话"],
+  "reading":      ["읽는 중", "Reading", "読書中", "在读"],
+  "nextEpBig":    ["다음 화", "Next episode", "次の話", "下一话"],
+  "fin":          ["여기까지 발행됐어요.", "That's everything published so far.", "ここまで発行されています。", "目前就发布到这里。"],
+  "backBtn":      ["목록으로", "Back to list", "一覧へ戻る", "返回目录"],
+  "pageAlt":      ["{0}화 {1}쪽 {2}", "Ep. {0} page {1} {2}", "第{0}話 {1}ページ {2}", "第{0}话 第{1}页 {2}"]
+}/*/I18N*/;
+function pickLang(){
+  try { const v = localStorage.getItem(LANG_KEY); if (LANGS.includes(v)) return v; } catch (e) {}
+  try { for (const l of Array.from(navigator.languages || []).concat(navigator.language || "")) { const s = String(l || "").toLowerCase(); if (!s) continue;
+    return s.startsWith("ko") ? "ko" : s.startsWith("ja") ? "ja" : s.startsWith("zh") ? "zh" : "en"; } } catch (e) {}
+  return "en";
+}
+let LANG = pickLang();
+function t(k, ...a){ const row = I18N[k]; let s = row ? row[LANGS.indexOf(LANG)] : null; if (s == null) s = row ? row[0] : String(k);
+  return s.replace(/\{(\d)\}/g, (m, i) => a[i] == null ? "" : String(a[i])); }
+function applyStatic(){
+  try { document.documentElement.lang = LANG; } catch (e) {}
+  document.querySelectorAll("[data-t]").forEach(e => { e.textContent = t(e.dataset.t); });
+  document.querySelectorAll("[data-t-aria]").forEach(e => { e.setAttribute("aria-label", t(e.dataset.tAria)); });
+  const ls = document.getElementById("lang"); if (ls) ls.value = LANG;
+}
+applyStatic();
 // 화면에 붙는 글은 전부 textContent 로 넣는다 — 원고에 꺾쇠가 있어도 마크업이 되지 않게.
 const readJSON = id => { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return null; } };
 const META = readJSON("slop-meta") || {};
@@ -130,9 +176,12 @@ function el(tag, cls, text){
   if (text != null) e.textContent = text;
   return e;
 }
-const epName = e => e.t ? e.t : e.n + "화";
+const epName = e => e.t ? e.t : t("epN", e.n);
 const npages = e => e.pages.length;
-const fmt = n => n.toLocaleString("ko-KR");
+const fmt = n => n.toLocaleString(LOCALE[LANG] || "ko-KR");
+const nPages = n => t(n === 1 ? "pageCountOne" : "pageCount", fmt(n));
+// 쪽 그림 대체 글은 생성기가 「N화 M쪽 이름」으로 적는다 — 다른 언어에서는 그 틀만 바꾼다(이름은 그대로).
+const altOf = p => { const m = LANG === "ko" ? null : /^(\d+)화 (\d+)쪽 ?([\s\S]*)$/.exec(p.alt || ""); return m ? t("pageAlt", m[1], m[2], m[3]).trim() : (p.alt || ""); };
 const idx = n => EPS.findIndex(e => e.n === n);
 
 
@@ -149,7 +198,7 @@ function cover(){
   $("bot").hidden = true;
   setHead(META.title || "", META.author || "", false);
   document.title = META.title || document.title;
-  if (!EPS.length) { main.appendChild(el("p", "empty", "아직 발행된 화가 없어요.")); return; }
+  if (!EPS.length) { main.appendChild(el("p", "empty", t("noEps"))); return; }
 
   const w = el("section", "work");
   if (EPS[0].pages.length) {
@@ -158,8 +207,8 @@ function cover(){
     w.appendChild(c);
   }
   const k = el("p", "k");
-  k.append("만화 · ", el("b", "", EPS.length + "화"), " · " + fmt(EPS.reduce((a, e) => a + npages(e), 0)) + "쪽"
-    + (META.updated ? " · 갱신 " + META.updated : ""));
+  k.append(t("comic") + " · ", el("b", "", t(EPS.length === 1 ? "epCountOne" : "epCount", EPS.length)), " · " + nPages(EPS.reduce((a, e) => a + npages(e), 0))
+    + (META.updated ? " · " + t("updated", META.updated) : ""));
   w.appendChild(k);
   w.appendChild(el("h1", "", META.title || ""));
   if (META.author) {
@@ -180,19 +229,19 @@ function cover(){
   main.appendChild(w);
 
   const cta = el("div", "cta");
-  const first = el("a", "btn grow" + (MEM.last ? "" : " pri"), EPS[0].n + "화부터 보기");
+  const first = el("a", "btn grow" + (MEM.last ? "" : " pri"), t("startFrom", EPS[0].n));
   first.href = "#/" + EPS[0].n;
   cta.appendChild(first);
   if (MEM.last && idx(MEM.last) >= 0) {
-    const go = el("a", "btn pri grow", "이어 보기 · " + MEM.last + "화");
+    const go = el("a", "btn pri grow", t("resume", MEM.last));
     go.href = "#/" + MEM.last;
     cta.appendChild(go);
   }
   main.appendChild(cta);
 
   const lh = el("div", "lh");
-  lh.appendChild(el("h2", "", "회차 " + EPS.length));
-  const sort = el("button", "", MEM.desc ? "최신 화부터" : "1화부터");
+  lh.appendChild(el("h2", "", t("epsHead", EPS.length)));
+  const sort = el("button", "", t(MEM.desc ? "sortDesc" : "sortAsc"));
   sort.type = "button";
   sort.addEventListener("click", () => { MEM.desc = !MEM.desc; saveMem(MEM); cover(); });
   lh.appendChild(sort);
@@ -204,8 +253,8 @@ function cover(){
     a.href = "#/" + e.n;
     const th = el("img");
     if (e.pages.length) { th.src = e.pages[0].src; th.alt = ""; th.loading = "lazy"; }
-    a.append(th, el("span", "n", e.n + "화"), el("span", "t", e.t || ""),
-             el("span", "s", e.n === MEM.last ? "읽는 중" : npages(e) + "쪽"));
+    a.append(th, el("span", "n", t("epN", e.n)), el("span", "t", e.t || ""),
+             el("span", "s", e.n === MEM.last ? t("reading") : nPages(npages(e))));
     list.appendChild(a);
   });
   main.appendChild(list);
@@ -219,18 +268,18 @@ function reader(n){
   const e = EPS[i], prev = EPS[i - 1], next = EPS[i + 1];
   const main = $("main");
   main.replaceChildren();
-  setHead(META.title || "", e.n + "화" + (e.t ? " · " + e.t : ""), true);
-  document.title = e.n + "화" + (e.t ? " " + e.t : "") + " — " + (META.title || "");
+  setHead(META.title || "", t("epN", e.n) + (e.t ? " · " + e.t : ""), true);
+  document.title = t("epN", e.n) + (e.t ? " " + e.t : "") + " — " + (META.title || "");
 
   const eh = el("div", "eh");
-  if (e.t) eh.appendChild(el("span", "", e.n + "화"));      // 이름 없는 화는 「N화」 한 줄만
+  if (e.t) eh.appendChild(el("span", "", t("epN", e.n)));      // 이름 없는 화는 「N화」 한 줄만
   eh.appendChild(el("h1", "", epName(e)));
   main.appendChild(eh);
   // 쪽 그림이 위아래로 이어진다. 크기를 미리 적어 두어 그림이 늦게 와도 자리가 흔들리지 않는다.
   const st = el("div", "strip");
   e.pages.forEach((p, j) => {
     const img = el("img");
-    img.src = p.src; img.alt = p.alt || ""; img.width = p.w; img.height = p.h;
+    img.src = p.src; img.alt = altOf(p); img.width = p.w; img.height = p.h;
     img.loading = j < 2 ? "eager" : "lazy";
     img.decoding = "async";
     st.appendChild(img);
@@ -241,12 +290,12 @@ function reader(n){
   if (next) {
     const a = el("a", "btn pri next");
     a.href = "#/" + next.n;
-    a.append("다음 화", el("small", "", next.n + "화" + (next.t ? " · " + next.t : "")));
+    a.append(t("nextEpBig"), el("small", "", t("epN", next.n) + (next.t ? " · " + next.t : "")));
     end.appendChild(a);
   } else {
-    end.appendChild(el("p", "fin", "여기까지 발행됐어요."));
+    end.appendChild(el("p", "fin", t("fin")));
   }
-  const back = el("a", "btn", "목록으로");
+  const back = el("a", "btn", t("backBtn"));
   back.href = "#/";
   end.appendChild(back);
   main.appendChild(end);
@@ -292,5 +341,8 @@ function route(){
   if (m) reader(+m[1]); else cover();
 }
 window.addEventListener("hashchange", route);
+// 언어 고르기 — 이 브라우저에만 기억한다. 바꾸면 화면을 다시 그린다(읽던 자리는 MEM.y 로 돌아간다).
+document.getElementById("lang").addEventListener("change", ev => { const v = ev.target.value; if (!LANGS.includes(v) || v === LANG) return;
+  LANG = v; try { localStorage.setItem(LANG_KEY, v); } catch (e) {} applyStatic(); route(); });
 route();
 </script>

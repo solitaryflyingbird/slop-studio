@@ -16,6 +16,8 @@ fs.cpSync(path.join(ROOT, "토끼 4컷"), path.join(T, "토끼 4컷"), { recursi
 execFileSync("python3", ["도구/교정지생성.py", "토끼 4컷", "--out=교정지/토끼"], { cwd: T, stdio: "pipe" });
 const FILE = path.join(T, "교정지/토끼/index.html");
 
+// 화면 말은 보는 사람의 언어를 따른다(도구/교정지틀.html · 발행본틀.html) — 이 시험은 한국어 화면을 본다(크롬 언어와 상관없이).
+const 한국어 = async pg => (await pg.createCDPSession()).send("Network.setUserAgentOverride", { userAgent: await pg.browser().userAgent(), acceptLanguage: "ko-KR,ko" });
 const SEL = "button, .tap, input[type=checkbox], summary, svg [data-i], svg [data-h], svg [data-p], svg [data-ph], [data-pid]";
 const FIRE = e => { const r = e.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerId: 1, isPrimary: true, pointerType: "mouse" };
   for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup"]) e.dispatchEvent(new (t.startsWith("p") ? PointerEvent : MouseEvent)(t, o));
@@ -25,7 +27,7 @@ const FIRE = e => { const r = e.getBoundingClientRect(), o = { bubbles: true, ca
   const b = await puppeteer.launch({ executablePath: CHROME, headless: "new" });
   let pass = 0, fail = 0;
   for (const w of [420, 1200]) for (const mode of ["text", "panel", "final"]) {
-    const p = await b.newPage(); let errs = [];
+    const p = await b.newPage(); await 한국어(p); let errs = [];
     p.on("pageerror", e => errs.push(e.message.split("\n")[0])); p.on("dialog", d => d.dismiss());
     await p.evaluateOnNewDocument(() => { localStorage.clear(); window.claude = { use: async () => null };
       HTMLDialogElement.prototype.showModal = function () { this.open = true; }; });
