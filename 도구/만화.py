@@ -85,6 +85,10 @@ def ref_path(book, f):
     """참조 그림 경로. 절대 경로는 그대로, 상대 경로(API판에서 내보낸 책의 '참조/…')는 책 폴더 기준."""
     return f if os.path.isabs(f) else book_dir(book) + f
 
+def blank(p):
+    """아직 그림이 없는 쪽인가 — 글자 전(draft)인데 채택한 원화가 판본이 아니다(쪽 더하기 · 새책의 흰 쪽, 그렸지만 채택 전)."""
+    return bool(p.get("draft")) and p["file"] not in [v["file"] for v in p.get("versions") or []]
+
 def page(data, pid):
     for p in data["pages"]:
         if p["id"] == pid:

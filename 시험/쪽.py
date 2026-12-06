@@ -116,6 +116,26 @@ with M.lock():
 n1 = len([f for f in os.listdir(M.TRASH) if f.startswith("만화.json %s 같은초" % book)])
 check("저장 백업이 1초 안에서도 덮이지 않음", n1 - n0 == 3, (n0, n1))
 
+# 채택 전 흰 쪽을 참조로 그리면 멈춘다(전엔 흰 그림을 「끝난 쪽」이라며 보냈다, 2026-12-05)
+tool("쪽.py", book, "더하기", "흰,그릴")
+blank_id, draw_id = ids()[-2:]
+with M.lock():
+    d = M.load(book); M.page(d, draw_id)["refs"] = ["쪽:" + blank_id]; M.save(book, d, "시험")
+env = dict(os.environ, 그림="codex", CODEX=os.path.join(HERE, "가짜codex.py")); env.pop("K", None)
+r = subprocess.run([sys.executable, os.path.join(T, "도구", "그리기.py"), "쪽", book, draw_id, "x"], cwd=T, capture_output=True, text=True, env=env)
+check("빈 쪽 참조: 그리기가 멈추고 판본 안 붙음", r.returncode != 0 and "빈 쪽" in r.stdout + r.stderr and not pg(draw_id)["versions"], r.stdout + r.stderr)
+r = subprocess.run([sys.executable, os.path.join(T, "도구", "그리기.py"), "쪽", book, blank_id, "x"], cwd=T, capture_output=True, text=True, env=env)
+subprocess.run([sys.executable, os.path.join(T, "도구", "채택.py"), book, blank_id], cwd=T, capture_output=True)
+r = subprocess.run([sys.executable, os.path.join(T, "도구", "그리기.py"), "쪽", book, draw_id, "x"], cwd=T, capture_output=True, text=True, env=env)
+check("빈 쪽 참조: 채택한 뒤에는 그려짐", r.returncode == 0 and len(pg(draw_id)["versions"]) == 1, r.stdout + r.stderr)
+
+# 코덱스는 그림 다섯 장까지 — 넘으면 부르지 않고 바로 멈춘다(2026-12-05)
+with M.lock():
+    d = M.load(book); M.page(d, draw_id)["refs"] = ["쪽:" + blank_id] * 5; M.save(book, d, "시험")
+n0 = len(pg(draw_id)["versions"])
+r = subprocess.run([sys.executable, os.path.join(T, "도구", "그리기.py"), "쪽", book, draw_id, "x"], cwd=T, capture_output=True, text=True, env=env)
+check("코덱스 그림 다섯 장 넘으면 바로 멈춤", r.returncode != 0 and "5장까지만" in r.stdout + r.stderr and len(pg(draw_id)["versions"]) == n0, r.stdout + r.stderr)
+
 print("\n%d 통과 · %d 실패" % (ok, fail))
 if fail: print("임시 폴더 남김:", T); sys.exit(1)
 shutil.rmtree(T)

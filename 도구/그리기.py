@@ -27,6 +27,7 @@ K = os.environ.get("K", "")
 ENGINE = os.environ.get("그림") or ("api" if K else "codex")
 CODEX = os.environ.get("CODEX") or shutil.which("codex") or os.path.expanduser("~/.local/bin/codex")
 MODEL = os.environ.get("MODEL", "gpt-image-2.6-sunburst")
+CODEX_MAX_IMAGES = 5     # 코덱스 그림 도구가 한 번에 받는 그림 수(바탕 그림 포함)
 # 깔끔한 선·잡음 금지 — 모든 생성에 붙인다.
 # 작품마다 붙일 그림 규칙(머리 모양 등)은 만화.json 의 "style" 칸(영문)에 적는다.
 CLEAN = ("Crisp, stable line art with clean cel shading. No melting or wavering edges, no stray hair strands flying everywhere, "
@@ -52,7 +53,10 @@ def ref_files(book, data, refs, notes=None):
     out, notes = [], notes or {}
     for r in refs:
         if r.startswith("쪽:"):
-            f, d = M.book_dir(book) + "원화/" + M.page(data, r[2:])["file"], "an earlier finished page of this same manga"
+            q = M.page(data, r[2:])
+            if M.blank(q):   # 채택 전 흰 쪽을 「끝난 쪽」이라며 보내던 자리(2026-12-05)
+                raise SystemExit("참조 %s 는 아직 빈 쪽이에요(그린 판본을 채택하지 않음). 먼저 채택하거나 참조에서 빼요." % r)
+            f, d = M.book_dir(book) + "원화/" + q["file"], "an earlier finished page of this same manga"
         elif r.startswith("up:"):
             fs = glob.glob(M.book_dir(book) + "참조 올림/" + r[3:] + ".*")
             if not fs: raise SystemExit("올린 그림을 먼저 받으세요: " + r)
@@ -76,6 +80,9 @@ def files(refs):
 # ── 그리기(엔진) ─────────────────────────────────────────
 def call_codex(images, prompt, size):
     """codex exec 로 한 장. 입력 그림은 -i 로 붙이고, 프롬프트는 표준입력. 저장된 파일이 있으면 성공."""
+    if len(images) > CODEX_MAX_IMAGES:   # 코덱스 그림 도구가 거절한다 — 몇 분 기다려 두 번 실패하던 것을 바로 멈춘다(2026-12-05)
+        raise SystemExit("코덱스는 그림을 %d장까지만 받아요. 지금 %d장(바탕 1 + 참조 %d) — 그 쪽 참조(refs)를 줄여요."
+                         % (CODEX_MAX_IMAGES, len(images), len(images) - 1))
     work = tempfile.mkdtemp(prefix="codex-그리기-")
     W_, H_ = map(int, size.split("x"))
     orient = "square" if W_ == H_ else ("landscape" if W_ > H_ else "portrait")
