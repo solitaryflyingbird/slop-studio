@@ -1,5 +1,44 @@
 # 슬롭스튜디오
 
+만화: **한국어** · [English](만화.en.md) · [日本語](만화.ja.md) · [简体中文](만화.zh.md)
+
+<p align="center"><img src="안내/만화/01.jpg" width="720" alt="1. AI로 만화를 뽑으면 터지는 찐빠들"></p>
+
+<p align="center"><img src="안내/만화/02.jpg" width="720" alt="2. 만화도 에이전트로 — 어떻게 돌아가나"></p>
+
+<p align="center"><img src="안내/만화/03.jpg" width="720" alt="3. 그림 엔진 — 두 가지 길"></p>
+
+<p align="center"><img src="안내/만화/04.jpg" width="720" alt="4. 그림과 글자를 따로"></p>
+
+<p align="center"><img src="안내/만화/05.jpg" width="720" alt="5. 마음에 안 드는 칸만 다시"></p>
+
+<p align="center"><img src="안내/만화/06.jpg" width="720" alt="6. 고르는 건 사람"></p>
+
+<p align="center"><img src="안내/만화/07.jpg" width="720" alt="7. 번역도 쉬워요"></p>
+
+<p align="center"><img src="안내/만화/08.jpg" width="720" alt="8. 시작하기"></p>
+
+<p align="center"><img src="안내/만화/09.jpg" width="720" alt="9. 인물 참조"></p>
+
+<p align="center"><img src="안내/만화/10.jpg" width="720" alt="10. 줄거리로 네 쪽"></p>
+
+<p align="center"><img src="안내/만화/11.jpg" width="720" alt="11. 교정지 둘러보기"></p>
+
+<p align="center"><img src="안내/만화/12.jpg" width="720" alt="12. 칸 고치기 · 쪽 메모"></p>
+
+<p align="center"><img src="안내/만화/13.jpg" width="720" alt="13. 캐릭터 시트"></p>
+
+<p align="center"><img src="안내/만화/14.jpg" width="720" alt="14. 새 쪽 · 칸 합치기"></p>
+
+<p align="center"><img src="안내/만화/15.jpg" width="720" alt="15. 글자 넣기"></p>
+
+<p align="center"><img src="안내/만화/16.jpg" width="720" alt="16. 효과음 · 꾸민 말풍선"></p>
+
+<p align="center"><img src="안내/만화/17.jpg" width="720" alt="17. 발행"></p>
+
+<p align="center"><img src="안내/만화/18.jpg" width="720" alt="18. 1화 완성"></p>
+
+
 > **Claude Code 를 이 폴더에서 열어 돌리는 만화 도구다.**
 > Claude Code 가 교정지를 claude.ai 아티팩트로 만들어 올리고, 사람이 그 교정지에서 보낸 고침을 받아 그리고 고친다. Claude Code 없이 혼자 도는 프로그램이 아니다.
 
@@ -10,7 +49,7 @@
 
 | 누가 | 하는 일 |
 |---|---|
-| **그림 엔진** | 그림을 그린다. **코덱스 CLI**(ChatGPT 로그인, 키 없음) 또는 **OpenAI 이미지 API**(GPT 이미지 모델, API 키) 중 하나 |
+| **그림 엔진** | 그림을 그린다. 길은 둘 — **CLI 에이전트**(로그인만, API 키 없이) 또는 **이미지 API 호출**(API 키). 지금 붙어 있는 것은 **코덱스 CLI** 와 **OpenAI 이미지 API** 이고, `도구/그리기.py` 의 그리는 부분만 바꾸면 제미나이 같은 다른 CLI · API 도 붙일 수 있다. 특정 그림 AI 에 묶이지 않는다 |
 | **이 도구** | 칸을 찾고, 말풍선 · 효과음 · 내레이션을 그림 위에 얹어 완성본을 찍는다. 교정지 페이지를 만든다 |
 | **Claude Code** | 장면을 영어 지시로 풀어 엔진에 맡기고, 결과를 보고, 교정지를 아티팩트로 올리고, 돌아온 고침을 넣는다 |
 | **사람** | PC 나 모바일 브라우저에서 교정지를 열어 판본을 고르고, 글자 · 칸을 고치고, 다시 그리기를 청한 뒤 「보내기」 |
@@ -30,7 +69,7 @@
 | Claude Code + claude.ai 계정 | 교정지를 아티팩트로 올리고 받는다 |
 | Python 3 + Pillow · numpy | `pip install pillow numpy` (numpy 는 글자 그림에만 쓴다) |
 | Node.js (있으면) | 교정지를 만든 뒤 페이지가 도는지 스스로 점검한다 |
-| 그림 엔진 (둘 중 하나) | **코덱스**: `codex` CLI 에 ChatGPT 로 로그인. 기본값이다<br>**OpenAI API**: API 키를 명령 앞 `K=…` 로만 넘긴다(파일에 적지 않는다) |
+| 그림 엔진 (둘 중 하나) | **코덱스**: `codex` CLI 에 ChatGPT 로 로그인. 기본값이다<br>**OpenAI API**: API 키를 명령 앞 `K=…` 로만 넘긴다(파일에 적지 않는다)<br>제미나이 CLI · API 같은 다른 그림 AI 는 `도구/그리기.py` 의 그리는 부분을 바꿔 붙인다 |
 | macOS | 완성본 글자를 macOS 의 애플 산돌고딕 · 명조로 찍는다. 다른 운영체제는 아직 안 된다 |
 
 ## 3분 시작
