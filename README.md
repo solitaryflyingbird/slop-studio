@@ -1,5 +1,8 @@
 # 슬롭스튜디오
 
+<p align="center"><a href="https://youtu.be/g7IqsU9NyCQ"><img src="https://img.youtube.com/vi/g7IqsU9NyCQ/maxresdefault.jpg" width="720" alt="AI로 만화 그릴 때, 고칠 칸만 다시 그리기 — 5분 사용법 영상"></a></p>
+<p align="center"><sub>▶ 눌러서 5분 사용법 영상 보기 (유튜브)</sub></p>
+
 만화: **한국어** · [English](만화.en.md) · [日本語](만화.ja.md) · [简体中文](만화.zh.md)
 
 <p align="center"><img src="안내/만화/01.jpg" width="720" alt="1. AI로 만화를 뽑으면 터지는 찐빠들"></p>
