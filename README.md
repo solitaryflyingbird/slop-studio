@@ -42,9 +42,6 @@
 > **Claude Code 를 이 폴더에서 열어 돌리는 만화 도구다.**
 > Claude Code 가 교정지를 claude.ai 아티팩트로 만들어 올리고, 사람이 그 교정지에서 보낸 고침을 받아 그리고 고친다. Claude Code 없이 혼자 도는 프로그램이 아니다.
 
-<p align="center"><img src="%ED%86%A0%EB%81%BC%204%EC%BB%B7/%EB%A7%8C%ED%99%94%ED%8C%90/1%EC%AA%BD%20%ED%81%B0%20%EB%8B%B9%EA%B7%BC%20%281%EC%B0%A8%2C%20%EC%AA%BD%20%EB%8B%A4%EC%8B%9C%29.png" width="340" alt="예시: 토끼 4컷 「큰 당근」"></p>
-<p align="center"><sub>예시 책 <code>토끼 4컷/</code> — 그림은 코덱스가 그리고, 칸 · 말풍선 · 효과음은 이 도구가 얹었다</sub></p>
-
 ## 어떻게 도나
 
 | 누가 | 하는 일 |
